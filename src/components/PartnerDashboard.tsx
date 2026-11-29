@@ -3,7 +3,7 @@ import { RootState } from '@/redux/store'
 import React, { useEffect, useState } from 'react'
 import { useSelector } from 'react-redux'
 import axios from 'axios'
-import { motion } from "motion/react"
+import { distance, motion } from "motion/react"
 import { ArrowRight, Check, Clock, Lock, Video } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import RejectionCard from './RejectionCard'
@@ -12,6 +12,8 @@ import ActionCard from './ActionCard'
 import PricingModel from './PricingModel'
 import { IVehicle } from '@/models/vehicle.model'
 import PartnerEarning from './PartnerEarning'
+import { useDispatch } from 'react-redux'
+import { setUserData } from '@/redux/userSlice'
 
 type Step = {
   id: number,
@@ -34,12 +36,25 @@ const TOTAL_STEPS = STEPS.length;
 
 function PartnerDashboard() {
 
+  const dispatch = useDispatch();
   const [activeStep, setActiveStep] = useState(0)
   const { userData } = useSelector((state: RootState) => state.user)
   const router = useRouter()
   const [requestLoading, setRequestLoading] = useState(false)
   const [showPricing, setShowPricing] = useState(false)
   const [vehicleData, setVehicleData] = useState<IVehicle | null>(null)
+
+  useEffect(() => {
+    const syncUser = async () => {
+      try {
+        const { data } = await axios.get('/api/user/me');
+        dispatch(setUserData(data))
+      } catch (error) {
+        console.log(error)
+      }
+    }
+    syncUser()
+  }, [])
 
   useEffect(() => {
     if (userData) {
