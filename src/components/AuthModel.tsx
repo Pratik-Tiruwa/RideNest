@@ -8,6 +8,9 @@ import { Lock } from 'lucide-react'
 import { User } from 'lucide-react'
 import axios from 'axios'
 import { signIn, useSession } from 'next-auth/react'
+import { useDispatch } from 'react-redux'
+import { setUserData  } from '@/redux/userSlice'
+import { useRouter } from 'next/navigation'
 
 type propType = {
   isOpen: boolean,
@@ -64,7 +67,10 @@ const AuthModel = ({ isOpen, onClose }: propType) => {
       setLoading(false)
       setError(error.response?.data?.message ?? "Something went wrong")
     }
-  }
+  } 
+
+  const dispatch = useDispatch(); 
+  const router = useRouter();
 
   const handleLogin = async () => {
     setLoading(true)
@@ -73,10 +79,14 @@ const AuthModel = ({ isOpen, onClose }: propType) => {
       const res = await signIn("credentials", {
         email, password, redirect: false
       })
-      setLoading(false)
       if (res?.error) {
+        setLoading(false)
         setError("Invalid email or password")
       } else if (res?.ok) {
+        const {data} = await axios.get('/api/user/me'); 
+        dispatch(setUserData(data))
+        router.refresh();
+        setLoading(false)
         onClose()
       }
       console.log(res)
