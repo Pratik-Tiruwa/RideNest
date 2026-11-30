@@ -4,6 +4,7 @@ import connectDb from "@/lib/db";
 import PartnerDocs from "@/models/partnerDocs.model";
 import User from "@/models/user.model";
 import { NextRequest } from "next/server";
+import axios from "axios"
 
 export async function POST(req: NextRequest) {
 
@@ -52,7 +53,7 @@ export async function POST(req: NextRequest) {
         const updatePayload: any = {
             status: "pending"
         }
-        
+
         const [aadharUrl, licenseUrl, rcUrl] = await Promise.all([
             aadhar ? uploadOnCloudinary(aadhar) : Promise.resolve(null),
             license ? uploadOnCloudinary(license) : Promise.resolve(null),
@@ -76,24 +77,36 @@ export async function POST(req: NextRequest) {
             { upsert: true, new: true }
         );
 
-        if(user.partnerOnBoardingSteps<2){
-            user.partnerOnBoardingSteps=2
-        } else { 
-            user.partnerOnBoardingSteps=3
+        if (user.partnerOnBoardingSteps < 2) {
+            user.partnerOnBoardingSteps = 2
+        } else {
+            user.partnerOnBoardingSteps = 3
         }
-        user.partnerStatus="pending"
+        user.partnerStatus = "pending"
 
-        await user.save(); 
+        await user.save();
+
+        try {
+            await axios.post(`${process.env.NEXT_PUBLIC_SOCKET_SERVER_URL}/emit-all`, {
+                event: "admin-new-document-submission",
+                data: {
+                    partnerId: user._id,
+                    name: user.name
+                }
+            });
+        } catch (sockerError) {
+            console.log("Socket emit error: ", sockerError)
+        }
 
         return Response.json(
-            partnerDocs, 
-            {status : 201}
+            partnerDocs,
+            { status: 201 }
         )
 
     } catch (error) {
         return Response.json(
-            {message : `partner docs error ${error}`}, 
-            {status : 500}
+            { message: `partner docs error ${error}` },
+            { status: 500 }
         )
     }
 }

@@ -9,6 +9,7 @@ import { AnimatePresence } from 'motion/react'
 import { motion } from "motion/react"
 import ContentList from './ContentList'
 import AdminEarning from './AdminEarning'
+import { getSocket } from '@/lib/socket'
 
 type Stats = {
     totalApprovedPartners: number
@@ -51,6 +52,14 @@ function AdminDashboard() {
     useEffect(() => {
         handleGetPendingKyc()
         handleGetData();
+
+        const socket = getSocket();
+
+        socket.on("admin-new-document-submission", () => {
+            handleGetData();
+        });
+
+        return () => { socket.off("admin-new-document-submission") }
     }, [])
 
     return (
