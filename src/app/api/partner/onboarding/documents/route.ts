@@ -52,47 +52,29 @@ export async function POST(req: NextRequest) {
         const updatePayload: any = {
             status: "pending"
         }
-
-        if (aadhar) {
-            const url = await uploadOnCloudinary(aadhar)
-            if (!url) {
-                return Response.json(
-                    { message: "aadhar upload failed" },
-                    { status: 500 }
-                )
-            }
-            updatePayload.aadharUrl = url
-        }
-
-        if (license) {
-            const url = await uploadOnCloudinary(license)
-            if (!url) {
-                return Response.json(
-                    { message: "license upload failed" },
-                    { status: 500 }
-                )
-            }
-            updatePayload.licenseUrl = url
-        }
-
         
-        if (rc) {
-            const url = await uploadOnCloudinary(rc)
-            if (!url) {
-                return Response.json(
-                    { message: "rc upload failed" },
-                    { status: 500 }
-                )
-            }
-            updatePayload.rcUrl = url
+        const [aadharUrl, licenseUrl, rcUrl] = await Promise.all([
+            aadhar ? uploadOnCloudinary(aadhar) : Promise.resolve(null),
+            license ? uploadOnCloudinary(license) : Promise.resolve(null),
+            rc ? uploadOnCloudinary(rc) : Promise.resolve(null)
+        ]);
+
+        if (!aadharUrl || !licenseUrl || !rcUrl) {
+            return Response.json(
+                { message: "Document upload failed" },
+                { status: 500 }
+            );
         }
 
+        updatePayload.aadharUrl = aadharUrl;
+        updatePayload.licenseUrl = licenseUrl;
+        updatePayload.rcUrl = rcUrl;
 
         const partnerDocs = await PartnerDocs.findOneAndUpdate(
-            {owner: user._id}, 
-            {$set:updatePayload}, 
-            {upsert:true, new:true} 
-        )
+            { owner: user._id },
+            { $set: updatePayload },
+            { upsert: true, new: true }
+        );
 
         if(user.partnerOnBoardingSteps<2){
             user.partnerOnBoardingSteps=2
