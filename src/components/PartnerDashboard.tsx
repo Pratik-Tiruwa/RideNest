@@ -14,6 +14,7 @@ import { IVehicle } from '@/models/vehicle.model'
 import PartnerEarning from './PartnerEarning'
 import { useDispatch } from 'react-redux'
 import { setUserData } from '@/redux/userSlice'
+import { getSocket } from '@/lib/socket'
 
 type Step = {
   id: number,
@@ -54,7 +55,22 @@ function PartnerDashboard() {
       }
     }
     syncUser()
-  }, [])
+  }, []) 
+
+  useEffect(() => { 
+    const socket = getSocket(); 
+    
+    socket.on("partner-status-updated", async () => { 
+      try {
+        const {data} = await axios.get("/api/user/me"); 
+        dispatch(setUserData(data));
+      } catch (error) {
+        console.log("error syncing partner status : ", error)
+      }
+    }); 
+
+    return () => {socket.off("partner-status-updated")};
+  },[dispatch])
 
   useEffect(() => {
     if (userData) {
