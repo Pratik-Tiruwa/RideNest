@@ -59,7 +59,14 @@ function AdminDashboard() {
             handleGetData();
         });
 
-        return () => { socket.off("admin-new-document-submission") }
+        socket.on("admin-new-kyc-request", () => {
+            handleGetPendingKyc();
+        })
+
+        return () => {
+            socket.off("admin-new-document-submission")
+            socket.off("admin-new-kyc-request");
+        }
     }, [])
 
     return (

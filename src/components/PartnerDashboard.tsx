@@ -57,19 +57,26 @@ function PartnerDashboard() {
     syncUser()
   }, []) 
 
+
   useEffect(() => { 
     const socket = getSocket(); 
-    
-    socket.on("partner-status-updated", async () => { 
-      try {
-        const {data} = await axios.get("/api/user/me"); 
-        dispatch(setUserData(data));
-      } catch (error) {
-        console.log("error syncing partner status : ", error)
-      }
-    }); 
 
-    return () => {socket.off("partner-status-updated")};
+    const handleSync = async() => { 
+      try {
+        const {data} = await axios.get("/api/user/me");
+        dispatch(setUserData(data))
+      } catch (error) {
+        console.log("Error syncing partner status: ", error)
+      }
+    }; 
+
+    socket.on("partner-status-updated", handleSync); 
+    socket.on("video-kyc-ready", handleSync)
+
+    return () => { 
+      socket.off("partner-status-updated", handleSync)
+      socket.off("video-kyc-ready", handleSync); 
+    }
   },[dispatch])
 
   useEffect(() => {

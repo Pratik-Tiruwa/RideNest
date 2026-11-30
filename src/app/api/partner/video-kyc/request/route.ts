@@ -1,6 +1,7 @@
 import { auth } from "@/auth";
 import connectDb from "@/lib/db";
 import User from "@/models/user.model";
+import axios from "axios"
 
 export async function GET() { 
     try {
@@ -33,6 +34,19 @@ export async function GET() {
       partner.videoKycRoomId = undefined 
 
       await partner.save();
+
+      try {
+        await axios.post(`${process.env.NEXT_PUBLIC_SOCKET_SERVER_URL}/emit-all`, { 
+          event : "admin-new-kyc-request", 
+          data : { 
+            partnerId:partner._id, 
+            name: partner.name
+          }
+        });
+        
+      } catch (socketError) {
+        console.log("Socket emit error: ", socketError)
+      }
 
       return Response.json( 
         { success: true }, 
