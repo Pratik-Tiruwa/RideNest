@@ -120,18 +120,31 @@ function page() {
         if (!id) return;
         const socket = getSocket();
         socket.emit("join-ride", id);
+
         socket.on("driver-location", (data: any, maybeLon?: any) => {
             if (typeof data === "object" && data !== null && typeof data.latitude === "number") {
                 setDriverPos([data.latitude, data.longitude])
             } else if (typeof data === "number" && typeof maybeLon === "number") {
                 setDriverPos([data, maybeLon])
             }
+        });
+
+        socket.on("ride-status-update", (data: any) => {
+            if (data?.bookingStatus) {
+                setStatus(data.bookingStatus);
+                setBooking((prev: any) => prev ? {
+                    ...prev,
+                    bookingStatus: data.bookingStatus
+                } : prev);
+            }
         })
         return () => {
             socket.off("join-ride")
             socket.off("driver-location")
+            socket.off("ride-status-update")
         }
     }, [id])
+
     const onChatToggle = () => {
         setChatOpen(prev => !prev)
     }
