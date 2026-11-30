@@ -1,6 +1,7 @@
 import connectDb from "@/lib/db";
 import Booking from "@/models/booking.model";
 import { NextRequest, NextResponse } from "next/server";
+import axios from "axios"
 
 export async function POST(req: NextRequest) {
     try {
@@ -51,6 +52,16 @@ export async function POST(req: NextRequest) {
         booking.dropOtpExpires = undefined;
 
         await booking.save();
+
+        try {
+            await axios.post(`${process.env.NEXT_PUBLIC_SOCKET_SERVER_URL}/emit-room`, { 
+                room: `ride-${booking._id}`, 
+                event:"ride-status-update", 
+                data: {bookingStatus:"completed"}
+            })
+        } catch (socketError) {
+            console.log("Socket emit room error : ", socketError)
+        }
 
         return NextResponse.json(
             { message: "Drop otp verified" },
