@@ -55,29 +55,29 @@ function PartnerDashboard() {
       }
     }
     syncUser()
-  }, []) 
+  }, [])
 
 
-  useEffect(() => { 
-    const socket = getSocket(); 
+  useEffect(() => {
+    const socket = getSocket();
 
-    const handleSync = async() => { 
+    const handleSync = async () => {
       try {
-        const {data} = await axios.get("/api/user/me");
+        const { data } = await axios.get("/api/user/me");
         dispatch(setUserData(data))
       } catch (error) {
         console.log("Error syncing partner status: ", error)
       }
-    }; 
+    };
 
-    socket.on("partner-status-updated", handleSync); 
+    socket.on("partner-status-updated", handleSync);
     socket.on("video-kyc-ready", handleSync)
 
-    return () => { 
+    return () => {
       socket.off("partner-status-updated", handleSync)
-      socket.off("video-kyc-ready", handleSync); 
+      socket.off("video-kyc-ready", handleSync);
     }
-  },[dispatch])
+  }, [dispatch])
 
   useEffect(() => {
     if (userData) {
@@ -98,6 +98,33 @@ function PartnerDashboard() {
   useEffect(() => {
     handleGetPricing()
   }, [])
+
+  useEffect(() => {
+    const socket = getSocket();
+
+    const handleSync = async () => {
+      try {
+        const [userRes] = await Promise.all([
+          axios.get("/api/user/me"),
+          handleGetPricing()
+        ]);
+
+        dispatch(setUserData(userRes.data));
+      } catch (error) {
+        console.log("Error syncing partner status: ", error)
+      }
+    };
+
+    socket.on("partner-status-updated", handleSync);
+    socket.on("video-kyc-ready", handleSync);
+    socket.on("vehicle-status-updated", handleSync);
+
+    return () => {
+      socket.off("partner-status-updated", handleSync);
+      socket.off("video-kyc-ready", handleSync);
+      socket.off("vehicle-status-u[dated", handleSync)
+    }
+  }, [dispatch])
 
 
   const goToStep = (step: Step) => {
@@ -292,6 +319,11 @@ function PartnerDashboard() {
         open={showPricing}
         onClose={() => setShowPricing(false)}
         data={vehicleData}
+        onSuccess={async () => {
+          const { data } = await axios.get("/api/user/me");
+          dispatch(setUserData(data));
+          handleGetPricing();
+        }}
       />
 
     </div>

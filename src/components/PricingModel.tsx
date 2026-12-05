@@ -1,6 +1,6 @@
 "use client";
 import { IVehicle } from "@/models/vehicle.model";
-import React, { useState, useEffect} from "react";
+import React, { useState, useEffect } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { ImagePlus, IndianRupee } from "lucide-react";
 import axios from "axios";
@@ -9,11 +9,12 @@ type PropsType = {
   open: boolean;
   onClose: () => void;
   data: IVehicle | null;
+  onSuccess?: () => void;
 };
 
-function PricingModel({ open, onClose, data }: PropsType) {
+function PricingModel({ open, onClose, data, onSuccess}: PropsType) {
   const [image, setImage] = useState<File | null>();
-  const [preview, setPreview] = useState<string | null>( null);
+  const [preview, setPreview] = useState<string | null>(null);
   const [baseFare, setBaseFare] = useState("");
   const [pricePerKM, setPricePerKM] = useState("");
   const [waitingCharge, setWaitingCharge] = useState("");
@@ -22,9 +23,9 @@ function PricingModel({ open, onClose, data }: PropsType) {
 
 
 
-  useEffect(() => { 
-    if(data) { 
-      setPreview(data?.imageUrl || null) 
+  useEffect(() => {
+    if (data) {
+      setPreview(data?.imageUrl || null)
       setColor((data as any)?.color || "")
       setBaseFare(data?.baseFare?.toString() || "")
       setPricePerKM(data?.pricePerKM?.toString() || (data as any)?.pricePerKm?.toString() || "")
@@ -32,7 +33,7 @@ function PricingModel({ open, onClose, data }: PropsType) {
     }
   }, [data])
 
-  const handleSubmit = async() => { 
+  const handleSubmit = async () => {
     setLoading(true)
     try {
       const formData = new FormData()
@@ -40,19 +41,20 @@ function PricingModel({ open, onClose, data }: PropsType) {
       formData.append("waitingCharge", waitingCharge)
       formData.append("pricePerKM", pricePerKM)
 
-      if(image) {  
+      if (image) {
         formData.append("image", image)
       }
 
-      if(color) { 
+      if (color) {
         formData.append("color", color)
       }
 
-      const {data} = await axios.post("/api/partner/onboarding/pricing", formData)
+      const { data } = await axios.post("/api/partner/onboarding/pricing", formData)
       console.log(data)
       setLoading(false)
+      onSuccess?.();
       onClose()
-    } catch (error:any) {
+    } catch (error: any) {
       console.log(error.response.data.message ?? error)
       setLoading(false)
     }
@@ -108,12 +110,12 @@ function PricingModel({ open, onClose, data }: PropsType) {
                 <p className="text-sm font-semibold mb-1">Vehicle Color</p>
                 <div className="flex items-center gap-2 border rounded-xl px-4 py-3 bg-white">
                   <IndianRupee size={18} />
-                  <input 
-                  type="text"
-                  placeholder="e.g. White, Black, Red"
-                  value={color}
-                  onChange={(e)=>setColor(e.target.value)}
-                  className="w-full outline-none"
+                  <input
+                    type="text"
+                    placeholder="e.g. White, Black, Red"
+                    value={color}
+                    onChange={(e) => setColor(e.target.value)}
+                    className="w-full outline-none"
                   />
                 </div>
               </div>
@@ -158,18 +160,18 @@ function PricingModel({ open, onClose, data }: PropsType) {
                     className="w-full outline-none"
                   />
                 </div>
-              </div>  
+              </div>
             </div>
 
             <div className="p-6 border-t flex gap-3">
               <button className="flex-1 border rounded-xl py-2" onClick={onClose}>Cancel</button>
               <button
-               className="flex-1 bg-black text-white rounded-xl py-2"
-               onClick={handleSubmit}
-               disabled={loading}
-               >{loading ? "Saving..." : "Save" }</button>
+                className="flex-1 bg-black text-white rounded-xl py-2"
+                onClick={handleSubmit}
+                disabled={loading}
+              >{loading ? "Saving..." : "Save"}</button>
             </div>
-            
+
           </motion.div>
         </motion.div>
       )}
