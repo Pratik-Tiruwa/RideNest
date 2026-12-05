@@ -13,7 +13,7 @@ export interface IVehicle {
     type: vehicleType,
     vehicleModel: string,
     number: string,
-    color? : string,
+    color?: string,
     imageUrl?: string,
     baseFare?: number,
     pricePerKM?: number,
@@ -75,7 +75,7 @@ function page() {
         setRejectLoading(true)
         try {
             const { data } = await axios.post(`/api/admin/reviews/vehicle/${id}/reject`, {
-               reason : rejectionReason
+                reason: rejectionReason
             })
             console.log(data)
             setRejectLoading(false)
@@ -129,16 +129,16 @@ function page() {
 
             </div>
 
-            <main className='max-w-7xl mx-auto px-6 py-12 grid lg:grid-cols-2 gap-12'>
+            <main className='max-w-7xl mx-auto px-4 sm:px-6  py-8 sm:py-12 grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 items-start'>
                 <motion.div
                     initial={{ opacity: 0, y: 20 }}
                     animate={{ opacity: 1, y: 0 }}
-                    className='rounded-3xl overflow-hidden shadow-xl bg-white self-start sticky top-24'
+                    className='rounded-3xl overflow-hidden shadow-xl bg-white w-full lg:sticky lg:top-24'
                 >
                     {data?.imageUrl ? (
-                        <img src={data.imageUrl} alt='vehicle' className='w-full h-112.5 object-contain' />
+                        <img src={data.imageUrl} alt='vehicle' className='w-full h-60 sm:h-80 lg:h-112.5  object-contain bg-gray-50' />
                     ) : (
-                        <div className='h-112.5 grid place-items-center text-gray-300'>
+                        <div className='h-60 sm:h-80 lg:h-112.5 grid place-items-center text-gray-300'>
                             <ImageIcon size={25} />
                         </div>
                     )}
