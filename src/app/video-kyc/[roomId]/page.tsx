@@ -1,7 +1,7 @@
 "use client";
 import React, { useEffect, useRef, useState } from "react";
 import { ZegoUIKitPrebuilt } from "@zegocloud/zego-uikit-prebuilt";
-import { useSelector } from "react-redux";
+import { useDispatch, useSelector } from "react-redux";
 import { RootState } from "@/redux/store";
 import Image from "next/image";
 import {
@@ -17,6 +17,8 @@ import {
 import { useParams, useRouter } from "next/navigation";
 import axios from "axios";
 import { AnimatePresence, motion } from "motion/react";
+import { getSocket } from "@/lib/socket";
+import { setUserData } from "@/redux/userSlice";
 
 function page() {
   const { userData } = useSelector((state: RootState) => state.user);
@@ -34,7 +36,10 @@ function page() {
   const [rLoading, setRLoading] = useState(false);
   const [showApprovalModel, setShowApprovalModel] = useState(false);
   const [showRejectionModel, setShowRejectionModel] = useState(false);
+
+
   const router = useRouter();
+  const dispatch = useDispatch();
 
   useEffect(() => {
     if (joined) return;
@@ -72,9 +77,47 @@ function page() {
   }, [joined]);
 
   useEffect(() => {
+
+    if (!userData?._id || userData?.role !== "partner") return;
+
+    const socket = getSocket();
+    socket.emit("identity", userData._id);
+
+    const handleKycCompleted = async () => {
+      try {
+
+        if (zpRef.current) {
+          zpRef.current.destroy();
+          zpRef.current = null;
+        }
+
+        if (stream) {
+          stream.getTracks().forEach((track) => track.stop());
+          setStream(null);
+        }
+
+        const { data } = await axios.get("/api/user/me");
+        dispatch(setUserData(data));
+      } catch (error) {
+        console.log("Error ending partner video call: ", error);
+      } finally {
+        setJoined(false);
+        router.replace("/")
+      }
+    };
+
+    socket.on("video-kyc-completed", handleKycCompleted);
+
+    return () => {
+      socket.off("video-kyc-completed", handleKycCompleted);
+    }
+  }, [userData?._id, userData?.role, dispatch, router, stream])
+
+  useEffect(() => {
     return () => {
       if (zpRef.current) {
         zpRef.current.destroy();
+        zpRef.current = null;
       }
     }
   }, [])
@@ -106,6 +149,8 @@ function page() {
       });
       console.log(data);
       setALoading(false);
+      zpRef.current?.destroy();
+      zpRef.current = null;
       router.push("/");
     } catch (error: any) {
       console.log(error.response.data.message ?? error);
@@ -123,6 +168,8 @@ function page() {
       });
       console.log(data);
       setRLoading(false);
+      zpRef.current?.destroy();
+      zpRef.current = null;
       router.push("/");
     } catch (error: any) {
       console.log(error.response.data.message ?? error);

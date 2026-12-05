@@ -96,11 +96,13 @@ function PartnerDashboard() {
     socket.on("partner-status-updated", handleSync);
     socket.on("video-kyc-ready", handleSync);
     socket.on("vehicle-status-updated", handleSync);
+    socket.on("video-kyc-completed", handleSync);
 
     return () => {
       socket.off("partner-status-updated", handleSync);
       socket.off("video-kyc-ready", handleSync);
       socket.off("vehicle-status-updated", handleSync);
+      socket.off("video-kyc-completed", handleSync);
     }
   }, [dispatch])
 
