@@ -57,28 +57,6 @@ function PartnerDashboard() {
     syncUser()
   }, [])
 
-
-  useEffect(() => {
-    const socket = getSocket();
-
-    const handleSync = async () => {
-      try {
-        const { data } = await axios.get("/api/user/me");
-        dispatch(setUserData(data))
-      } catch (error) {
-        console.log("Error syncing partner status: ", error)
-      }
-    };
-
-    socket.on("partner-status-updated", handleSync);
-    socket.on("video-kyc-ready", handleSync)
-
-    return () => {
-      socket.off("partner-status-updated", handleSync)
-      socket.off("video-kyc-ready", handleSync);
-    }
-  }, [dispatch])
-
   useEffect(() => {
     if (userData) {
       setActiveStep(userData.partnerOnBoardingSteps + 1)
@@ -122,7 +100,7 @@ function PartnerDashboard() {
     return () => {
       socket.off("partner-status-updated", handleSync);
       socket.off("video-kyc-ready", handleSync);
-      socket.off("vehicle-status-u[dated", handleSync)
+      socket.off("vehicle-status-updated", handleSync);
     }
   }, [dispatch])
 
