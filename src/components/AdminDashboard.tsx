@@ -31,7 +31,9 @@ function AdminDashboard() {
     const handleGetData = async () => {
 
         try {
-            const { data } = await axios.get("/api/admin/dashboard")
+            const { data } = await axios.get("/api/admin/dashboard", {
+                headers: { "Cache-Control": "no-cache" }
+            })
             setStats(data.stats)
             setPartnerReviews(data.pendingPartnerReviews)
             setVehicleReviews(data.pendingVehicles)
@@ -42,7 +44,9 @@ function AdminDashboard() {
 
     const handleGetPendingKyc = async () => {
         try {
-            const { data } = await axios.get("/api/admin/video-kyc/pending")
+            const { data } = await axios.get("/api/admin/video-kyc/pending", {
+                headers: { "Cache-Control": "no-cache" }
+            })
             setPendingKyc(data)
         } catch (error) {
             console.log(error)

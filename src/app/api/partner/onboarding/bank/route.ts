@@ -2,6 +2,7 @@ import { auth } from "@/auth";
 import connectDb from "@/lib/db";
 import PartnerBank from "@/models/partnerBank.model";
 import User from "@/models/user.model";
+import axios from "axios";
 import { NextRequest } from "next/server";
 
 export async function POST(req: NextRequest) {
@@ -46,7 +47,19 @@ export async function POST(req: NextRequest) {
             user.partnerOnBoardingSteps = 3
 
         user.partnerStatus="pending"
-        await user.save()
+        await user.save() 
+
+        try {
+            await axios.post(`${process.env.NEXT_PUBLIC_SOCKET_SERVER_URL}/emit-all`, { 
+                event:"admin-new-document-submission", 
+                data :{ 
+                    partnerId:user._id, 
+                    name:user.name
+                }
+            });
+        } catch (socketError) {
+       console.log("Socker emit error: ", socketError);      
+        }
 
         return Response.json(
             partnerBank,

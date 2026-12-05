@@ -2,6 +2,7 @@ import { auth } from "@/auth";
 import connectDb from "@/lib/db";
 import User from "@/models/user.model";
 import Vehicle from "@/models/vehicle.model";
+import axios from "axios";
 import { NextRequest } from "next/server";
 
 
@@ -54,9 +55,19 @@ export async function POST(req: Request) {
                 user.partnerOnBoardingSteps=3 
                 user.partnerStatus = "pending"
                 await user.save()
-            } 
+            }  
 
-
+            try {
+                await axios.post(`${process.env.NEXT_PUBLIC_SOCKET_SERVER_URL}/emit-all`, { 
+                    event:"admin-new-document-submission", 
+                    data:{
+                        partnerId:user._id, 
+                        name:user.name
+                    }
+                }); 
+            } catch (socketError) {
+                console.log("socket emit error: ", socketError);
+            }
 
             return Response.json(vehicle, { status: 200 })
         }
