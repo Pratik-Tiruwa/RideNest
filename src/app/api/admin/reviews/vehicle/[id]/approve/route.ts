@@ -3,6 +3,7 @@ import connectDb from "@/lib/db";
 import User from "@/models/user.model";
 import Vehicle from "@/models/vehicle.model";
 import { NextRequest } from "next/server";
+import axios from "axios";
 
 export async function GET(
     req: NextRequest,
@@ -42,6 +43,19 @@ export async function GET(
 
         partner.partnerOnBoardingSteps = 7
         await partner.save()
+
+        try {
+            await axios.post(`${process.env.NEXT_PUBLIC_SOCKET_SERVER_URL}/emit`, {
+                event: "vehicle-status-updated",
+                userId: partner._id,
+                data: {
+                    status: "approved",
+                    partnerOnBoardingSteps: 7
+                }
+            });
+        } catch (socketError) {
+            console.log("Socket emit error: ", socketError)
+        }
 
         return Response.json(
             vehicle,

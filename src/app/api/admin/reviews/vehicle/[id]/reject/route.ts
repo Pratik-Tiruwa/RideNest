@@ -3,6 +3,7 @@ import connectDb from "@/lib/db";
 import User from "@/models/user.model";
 import Vehicle from "@/models/vehicle.model";
 import { NextRequest } from "next/server";
+import axios from "axios"
 
 export async function POST(
     req: NextRequest,
@@ -17,7 +18,7 @@ export async function POST(
             )
         }
 
-        const {reason} = await req.json()
+        const { reason } = await req.json()
 
         await connectDb()
         const vehicleId = (await context.params).id
@@ -33,6 +34,19 @@ export async function POST(
         vehicle.status = "rejected"
         vehicle.rejectionReason = reason
         await vehicle.save()
+
+        try {
+            await axios.post(`${process.env.NEXT_PUBLIC_SOCKET_SERVER_URL}/emit`, {
+                event: "vehicle-status-updated",
+                userId: vehicle.owner,
+                data: {
+                    status: "rejected",
+                    rejectionReason: reason
+                }
+            });
+        } catch (socketErrorr) {
+            console.log("Socker emit error: ", socketErrorr)
+        }
 
 
         return Response.json(

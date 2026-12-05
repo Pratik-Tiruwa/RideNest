@@ -4,6 +4,7 @@ import connectDb from "@/lib/db";
 import User from "@/models/user.model";
 import Vehicle from "@/models/vehicle.model";
 import { NextRequest } from "next/server";
+import axios from "axios";
 
 export async function POST(req: NextRequest) {
   try {
@@ -79,6 +80,18 @@ export async function POST(req: NextRequest) {
     await vehicle.save()
     partner.partnerOnBoardingSteps = 6
     await partner.save()
+
+    try {
+      await axios.post(`${process.env.NEXT_PUBLIC_SOCKET_SERVER_URL}/emit-all`, {
+        event: "admin-new-vehicle-submission",
+        data: {
+          vehicleId: vehicle._id,
+          partnerId: partner._id
+        }
+      });
+    } catch (socketError) {
+      console.log("Socket emit error: ", socketError)
+    }
 
     return Response.json(
       { message: "pricing submitted" },
