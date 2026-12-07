@@ -98,24 +98,72 @@ function page() {
     const [loadingDropOtp, setLoadingDropOtp] = useState(false);
     const [dropOtpError, setDropOtpError] = useState("");
 
+    const [pickUpCooldown, setPickUpCooldown] = useState(0);
+    const [resendingPickUp, setResendingPickUp] = useState(false);
+
+    const [dropCooldown, setDropCooldown] = useState(0);
+    const [resendingDrop, setResendingDrop] = useState(false);
+
+    useEffect(() => {
+        if (pickUpCooldown <= 0) return;
+        const timer = setInterval(() => {
+            setPickUpCooldown((prev) => (prev > 0 ? prev - 1 : 0));
+        }, 1000);
+
+        return () => {
+            clearInterval(timer);
+        }
+    }, [pickUpCooldown]);
+
+    useEffect(() => {
+        if (dropCooldown) return;
+        const timer = setInterval(() => {
+            setDropCooldown((prev) => (prev > 0 ? prev - 1 : 0));
+        }, 1000);
+
+        return () => {
+            clearInterval(timer);
+        }
+    }, [dropCooldown]);
+
     const handleSendPickUpOtp = async () => {
+        setResendingPickUp(true);
+        setOtpError("");
         try {
             const { data } = await axios.post("/api/partner/bookings/otp/pickup/send", { bookingId: booking?._id })
             console.log(data)
+            setOtp("");
             setOtpMode(true)
+            setPickUpCooldown(60);
         } catch (error: any) {
-            console.log(error.response.data.message)
+            if (error?.response?.status === 429) {
+                setOtpMode(true);
+                setPickUpCooldown(error.response.data.retryAfter ?? 60);
+            }
+            setOtpError(error?.response?.data.message || "Failed to send OTP")
+        } finally {
+            setResendingPickUp(false);
         }
     }
 
 
     const handleSendDropOtp = async () => {
+        setResendingDrop(true);
+        setDropOtpError("");
         try {
             const { data } = await axios.post("/api/partner/bookings/otp/drop/send", { bookingId: booking?._id })
-            console.log(data)
+            console.log(data);
+            setDropOtpError("");
             setDropOtpMode(true)
+            setDropCooldown(60);
         } catch (error: any) {
-            console.log(error.response.data.message)
+            if (error?.response?.status === 429) {
+                setDropOtpMode(true);
+                setDropCooldown(error.response.data.retryAfter ?? 60);
+            }
+            setDropOtpError(error?.response?.data?.message || "Failed to send OTP");
+        } finally {
+            setResendingDrop(false)
         }
     }
 
@@ -385,7 +433,9 @@ function page() {
                                     <p className='text-xs text-zinc-500'>Ask the customer for their 4-digit OTP to start the ride.</p>
                                     <div className='flex justify-center'>
                                         <input
+                                            maxLength={4}
                                             type='text'
+                                            value={otp}
                                             onChange={(e) => { setOtp(e.target.value.replace(/\D/g, "")); setOtpError(""); }}
                                             placeholder='. . . .'
                                             className='w-48 border-2 border-zinc-200 focus:border-zinc-900 rounded-xl px-4 py-3 text-center text-2xl tracking-[0.5em] font-black outline-none transition-colors'
@@ -401,6 +451,17 @@ function page() {
                                             {otpError}
                                         </motion.p>
                                     )}
+
+                                    <div className='flex items-center justify-center'>
+                                        <button
+                                            type="button"
+                                            onClick={handleSendPickUpOtp}
+                                            disabled={pickUpCooldown > 0 || resendingPickUp}
+                                            className='text-xs font-semibold text-zinc-700 hover:text-black disabled:text-zinc-400 underline underline-offset-2 disabled:no-underline cursor-pointer disabled:cursor-not-allowed transition'
+                                        >
+                                            {resendingPickUp ? "Sending OTP ..." : pickUpCooldown > 0 ? `Resend OTP in ${pickUpCooldown}s` : "Resend OTP"}
+                                        </button>
+                                    </div>
 
                                     <div className='flex gap-2'>
                                         <button
@@ -457,6 +518,8 @@ function page() {
                                     <div className='flex justify-center'>
                                         <input
                                             type='text'
+                                            value={dropOtp}
+                                            maxLength={4}
                                             onChange={(e) => { setDropOtp(e.target.value.replace(/\D/g, "")); setDropOtpError(""); }}
                                             placeholder='. . . .'
                                             className='w-48 border-2 border-zinc-200 focus:border-zinc-900 rounded-xl px-4 py-3 text-center text-2xl tracking-[0.5em] font-black outline-none transition-colors'
@@ -472,6 +535,17 @@ function page() {
                                             {dropOtpError}
                                         </motion.p>
                                     )}
+
+                                    <div className='flex items-center justify-center'>
+                                        <button
+                                            type='button'
+                                            onClick={handleSendDropOtp}
+                                            disabled={dropCooldown > 0 || resendingDrop}
+                                            className='text-xs font-semibold text-zinc-700 hover:text-black disabled:text-zinc-400 underline underline-offset-2 disabled:no-underline cursor-pointer disabled:cursor-not-allowed transition'
+                                        >
+                                            {resendingDrop ? "Sending OTP ..." : dropCooldown > 0 ? `Resend OTP in ${dropCooldown}s` : "Resend OTP"}
+                                        </button>
+                                    </div>
 
                                     <div className='flex gap-2'>
                                         <button
@@ -587,6 +661,8 @@ function page() {
                                         <div className='flex justify-center'>
                                             <input
                                                 type='text'
+                                                value={otp}
+                                                maxLength={4}
                                                 onChange={(e) => { setOtp(e.target.value.replace(/\D/g, "")); setOtpError(""); }}
                                                 placeholder='. . . .'
                                                 className='w-48 border-2 border-zinc-200 focus:border-zinc-900 rounded-xl px-4 py-3 text-center text-2xl tracking-[0.5em] font-black outline-none transition-colors'
@@ -602,6 +678,17 @@ function page() {
                                                 {otpError}
                                             </motion.p>
                                         )}
+
+                                        <div className='flex items-center justify-center'>
+                                            <button
+                                                type='button'
+                                                onClick={handleSendPickUpOtp}
+                                                disabled={pickUpCooldown > 0 || resendingPickUp}
+                                                className='text-xs fotn-semibold text-zinc-700 hover:text-black diabled:texxt-zinc-400 underline underline-offset-2 disabled:no-underline cursor-pointer disabled:cursor-not-allowed transition'
+                                            >
+                                                {resendingPickUp ? "Sending OTP ..." : pickUpCooldown > 0 ? `Resend OTP in ${pickUpCooldown}s` : "Resend OTP"}
+                                            </button>
+                                        </div>
 
                                         <div className='flex gap-2'>
                                             <button
@@ -658,6 +745,8 @@ function page() {
                                         <div className='flex justify-center'>
                                             <input
                                                 type='text'
+                                                value={otp}
+                                                maxLength={4}
                                                 onChange={(e) => { setDropOtp(e.target.value.replace(/\D/g, "")); setDropOtpError(""); }}
                                                 placeholder='. . . .'
                                                 className='w-48 border-2 border-zinc-200 focus:border-zinc-900 rounded-xl px-4 py-3 text-center text-2xl tracking-[0.5em] font-black outline-none transition-colors'
@@ -673,6 +762,17 @@ function page() {
                                                 {dropOtpError}
                                             </motion.p>
                                         )}
+
+                                        <div className='flex items-center justify-center'>
+                                            <button
+                                                type='button'
+                                                onClick={handleSendDropOtp}
+                                                disabled={dropCooldown > 0 || resendingDrop}
+                                                className='text-xs font-semibold text-zinc-700 hocer:text-black disabled:text-zinc-400 underline underline-offset-2 disabled:no-underline curosr-pointer disabled:cursor-not-allowed transition'
+                                            >
+                                                {resendingDrop ? "Sending OTP ..." : dropCooldown > 0 ? `Resend OTP in ${dropCooldown}s` : "Resend OTP"}
+                                            </button>
+                                        </div>
 
                                         <div className='flex gap-2'>
                                             <button
