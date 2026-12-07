@@ -1,6 +1,7 @@
 import connectDb from "@/lib/db";
 import Booking from "@/models/booking.model";
 import { NextRequest, NextResponse } from "next/server";
+import axios from "axios"
 
 export async function GET(
     req:NextRequest, 
@@ -20,7 +21,21 @@ export async function GET(
         booking.paymentStatus="cash"
         booking.bookingStatus="confirmed"
 
-        await booking.save() 
+        await booking.save()  
+
+        try {
+            await axios.post(`${process.env.NEXT_PUBLIC_SOCKET_SERVER_URL}/emit`, { 
+                event:"booking-updated", 
+                userId:booking.driver, 
+                data:{
+                    bookingId:booking._id, 
+                    bookingStatus:"confirmed", 
+                    paymentStatus:"cash"
+                }
+            });
+        } catch (socketError) {
+            console.log("Socker emit error: ", socketError);
+        }
 
         return NextResponse.json(
             {success:true}, 
