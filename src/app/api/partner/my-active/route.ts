@@ -17,10 +17,18 @@ export async function GET() {
         }
 
         const user = await User.findOne({ email: session.user.email })
+        if (!user) {
+            return NextResponse.json(
+                { message: "user not found" },
+                { status: 400 }
+            )
+        }
         const booking = await Booking.findOne({
             driver: user._id,
             bookingStatus: { $in: ["confirmed", "started"] }
-        }).populate("user vehicle driver")
+        })
+            .sort({ createdAt: -1 })
+            .populate("user vehicle driver")
 
         return NextResponse.json(
             booking,

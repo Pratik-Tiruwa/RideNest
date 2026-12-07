@@ -22,10 +22,10 @@ export async function POST(req: NextRequest) {
 
         await booking.save(); 
 
-        if(booking.user.email) { 
+        if(booking.user?.email) { 
             await sendMail(booking.user.email, "Your Pickup OTP - RideNest", 
                 `
-                <div style="font-family:sans-serif; padding:20px;>
+                <div style="font-family:sans-serif; padding:20px;">
                     <h2>Ride OTP</h2> 
 
                     <p>Your Pickup OTP is : </p>
@@ -48,8 +48,9 @@ export async function POST(req: NextRequest) {
             {status : 200}
         )
     } catch (error) {
-            return NextResponse.json(
-            {message : "pickup otp error"}, 
+        console.error("pickup otp error:", error);
+        return NextResponse.json(
+            {message : `pickup otp error: ${error instanceof Error ? error.message : error}`}, 
             {status : 500}
         )
     }
