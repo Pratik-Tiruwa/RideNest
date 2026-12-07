@@ -1,5 +1,5 @@
 'use client'
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
 import { AnimatePresence, motion, useScroll } from 'motion/react'
 import { CircleDashed, X } from 'lucide-react'
 import Image from 'next/image'
@@ -9,8 +9,9 @@ import { User } from 'lucide-react'
 import axios from 'axios'
 import { signIn, useSession } from 'next-auth/react'
 import { useDispatch } from 'react-redux'
-import { setUserData  } from '@/redux/userSlice'
+import { setUserData } from '@/redux/userSlice'
 import { useRouter } from 'next/navigation'
+
 
 type propType = {
   isOpen: boolean,
@@ -32,6 +33,18 @@ const AuthModel = ({ isOpen, onClose }: propType) => {
 
   const session = useSession();
   console.log(session)
+
+  useEffect(() => {
+    if (isOpen && step === "otp") {
+      const timer = setTimeout(() => {
+        document.getElementById("otp-0")?.focus();
+      }, 150)
+
+      return () => {
+        clearTimeout(timer);
+      }
+    }
+  }, [isOpen, step])
 
 
 
@@ -67,9 +80,9 @@ const AuthModel = ({ isOpen, onClose }: propType) => {
       setLoading(false)
       setError(error.response?.data?.message ?? "Something went wrong")
     }
-  } 
+  }
 
-  const dispatch = useDispatch(); 
+  const dispatch = useDispatch();
   const router = useRouter();
 
   const handleLogin = async () => {
@@ -83,7 +96,7 @@ const AuthModel = ({ isOpen, onClose }: propType) => {
         setLoading(false)
         setError("Invalid email or password")
       } else if (res?.ok) {
-        const {data} = await axios.get('/api/user/me'); 
+        const { data } = await axios.get('/api/user/me');
         dispatch(setUserData(data))
         router.refresh();
         setLoading(false)
@@ -100,21 +113,87 @@ const AuthModel = ({ isOpen, onClose }: propType) => {
     await signIn("google")
   }
 
-  const handleChangeOtp = (index: number, value: string) => {
-    if (!/^[0-9]?$/.test(value)) return
+  const handleChangeOtp = (index: number, rawValue: string) => {
+    const digits = rawValue.replace(/\D/g, "");
 
-    const updated = [...otp]
-    updated[index] = value
-    setOtp(updated)
-
-    if (value && index < otp.length - 1) {
-      document.getElementById(`otp-${index + 1}`)?.focus()
+    if (!digits) {
+      const updated = [...otp];
+      updated[index] = "";
+      setOtp(updated)
+      return;
     }
 
-    if (!value && index > 0) {
-      document.getElementById(`otp-${index - 1}`)?.focus()
+    if (digits.length >= otp.length) {
+      const updated = ["", "", "", "", "", ""];
+      digits.slice(0, otp.length).split("").forEach((char, idx) => {
+        updated[idx] = char;
+      });
+      setOtp(updated)
+
+
+      document.getElementById(`otp-${otp.length - 1}`)?.focus();
+      return;
     }
-  }
+
+
+    const singleDigit = digits.length > 1 ? digits.slice(-1) : digits;
+
+    const updated = [...otp];
+    updated[index] = singleDigit;
+    setOtp(updated);
+
+    if (index < otp.length - 1) {
+
+      document.getElementById(`otp-${index + 1}`)?.focus();
+    }
+  };
+
+
+  const handleOtpKeyDown = (index: number, e: React.KeyboardEvent<HTMLInputElement>) => {
+
+    if (e.key === "Backspace") {
+      e.preventDefault();
+
+      const updated = [...otp];
+      if (updated[index]) {
+        updated[index] = "";
+        setOtp(updated)
+      } else if (index > 0) {
+        updated[index - 1] = "";
+        setOtp(updated)
+
+
+        document.getElementById(`otp-${index - 1}`)?.focus();
+      }
+    } else if (e.key === "ArrowLeft" && index > 0) {
+      e.preventDefault();
+
+
+      document.getElementById(`otp-${index - 1}`)?.focus();
+    } else if (e.key === "ArrowRight" && index < otp.length - 1) {
+      e.preventDefault();
+
+      document.getElementById(`otp-${index + 1}`)?.focus();
+    }
+  };
+
+  const handleOtpPaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
+    e.preventDefault();
+
+    const pasted = e.clipboardData.getData("text").replace(/\D/g, "").slice(0, otp.length);
+
+    if (!pasted) return;
+
+    const updated = ["", "", "", "", "", ""];
+    pasted.split("").forEach((char, idx) => {
+      updated[idx] = char;
+    });
+
+    setOtp(updated);
+    const focusIdx = Math.min(pasted.length, otp.length - 1)
+
+    document.getElementById(`otp-${focusIdx}`)?.focus();
+  };
 
 
   return (
@@ -255,10 +334,16 @@ const AuthModel = ({ isOpen, onClose }: propType) => {
                           <input
                             key={i}
                             id={`otp-${i}`}
+                            type='text'
+                            inputMode='numeric'
+                            autoComplete={i === 0 ? "one-time-code" : "off"}
+                            autoFocus={i === 0}
                             value={digit}
-                            maxLength={1}
-                            className='w-10 h-12 sm:w-12 text-center text-lg font-semibold rounded-xl bg-white border border-black/20 outline-none'
+                            className='w-10 h-12 sm:w-12 text-center text-lg font-semibold rounded-xl bg-white border border-black/20 focus:border-black outline-none transition'
+                            onFocus={(e) => e.target.select()}
                             onChange={(e) => handleChangeOtp(i, e.target.value)}
+                            onKeyDown={(e) => handleOtpKeyDown(i, e)}
+                            onPaste={handleOtpPaste}
                           />
                         ))}
                       </div>
