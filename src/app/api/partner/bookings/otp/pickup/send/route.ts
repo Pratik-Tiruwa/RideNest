@@ -3,27 +3,40 @@ import { sendMail } from "@/lib/sendMail";
 import Booking from "@/models/booking.model";
 import { NextRequest, NextResponse } from "next/server";
 
-export async function POST(req: NextRequest) { 
+export async function POST(req: NextRequest) {
     try {
-        await connectDb(); 
-        const {bookingId} = await req.json(); 
+        await connectDb();
+        const { bookingId } = await req.json();
         const booking = await Booking.findById(bookingId).populate("user")
 
-        if(!booking) { 
+        if (!booking) {
             return NextResponse.json(
-                {message : "booking not found"}, 
-                {status : 400}
+                { message: "booking not found" },
+                { status: 400 }
             )
         }
 
-        const otp = Math.floor(1000+Math.random()*9000).toString()
-        booking.pickUpOtp = otp 
-        booking.pickUpOtpExpires = new Date(Date.now()+5*60*1000)
+        if (booking.pickUpOtp && booking.pickUpOtpExpires) {
+            const sendAt = new Date(booking.pickUpOtpExpires).getTime() - 5 * 60 * 1000;
+            const secondsPassed = Math.floor((Date.now() - sendAt) / 1000)
 
-        await booking.save(); 
+            if (secondsPassed < 60) {
+                const retryAfter = 60 - secondsPassed;
+                return NextResponse.json(
+                    { message: `Please wait ${retryAfter}s before resending OTP` },
+                    { status: 429 }
+                );
+            }
+        }
 
-        if(booking.user?.email) { 
-            await sendMail(booking.user.email, "Your Pickup OTP - RideNest", 
+        const otp = Math.floor(1000 + Math.random() * 9000).toString()
+        booking.pickUpOtp = otp
+        booking.pickUpOtpExpires = new Date(Date.now() + 5 * 60 * 1000)
+
+        await booking.save();
+
+        if (booking.user?.email) {
+            await sendMail(booking.user.email, "Your Pickup OTP - RideNest",
                 `
                 <div style="font-family:sans-serif; padding:20px;">
                     <h2>Ride OTP</h2> 
@@ -41,17 +54,17 @@ export async function POST(req: NextRequest) {
                     <b>RideNest</b>
                 </div>          
                 `)
-        } 
+        }
 
         return NextResponse.json(
-            {message : "pickup otp sent"}, 
-            {status : 200}
+            { message: "pickup otp sent" },
+            { status: 200 }
         )
     } catch (error) {
         console.error("pickup otp error:", error);
         return NextResponse.json(
-            {message : `pickup otp error: ${error instanceof Error ? error.message : error}`}, 
-            {status : 500}
+            { message: `pickup otp error: ${error instanceof Error ? error.message : error}` },
+            { status: 500 }
         )
     }
 }

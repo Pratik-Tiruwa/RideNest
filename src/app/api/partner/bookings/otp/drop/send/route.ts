@@ -16,6 +16,19 @@ export async function POST(req: NextRequest) {
             )
         }
 
+        if (booking.dropOtp && booking.dropOtpExpires) {
+            const sendAt = new Date(booking.dropOtpExpires).getTime() - 5 * 60 * 1000;
+            const secondsPassed = Math.floor((Date.now() - sendAt) / 1000)
+
+            if (secondsPassed < 60) {
+                const retryAfter = 60 - secondsPassed;
+                return NextResponse.json(
+                    { message: `Please wait ${retryAfter}s before resending OTP` },
+                    { status: 429 }
+                );
+            }
+        }
+
         const otp = Math.floor(1000 + Math.random() * 9000).toString()
         booking.dropOtp = otp
         booking.dropOtpExpires = new Date(Date.now() + 5 * 60 * 1000)
