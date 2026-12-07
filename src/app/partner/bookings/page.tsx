@@ -19,6 +19,9 @@ import {
 import React, { useEffect, useState } from "react";
 import { motion } from "motion/react";
 import { useRouter } from "next/navigation";
+import { getSocket } from "@/lib/socket";
+import { useSelector } from "react-redux"
+import { RootState } from "@/redux/store";
 
 export interface IBooking {
   user: IUser;
@@ -63,23 +66,57 @@ function page() {
   const [bookings, setBookings] = useState<IBooking[] | []>([]);
   const [selectStatus, setSelectStatus] = useState("All");
   const [loading, setLoading] = useState(false);
+
   const router = useRouter();
+  const { userData } = useSelector((state: RootState) => state.user);
+
+  const fetchBookings = async (showLoader = true) => {
+    if (showLoader)
+      setLoading(true);
+
+    try {
+      const { data } = await axios.get("/api/partner/bookings", {
+        headers: { "Cache-Control": "no-cache" },
+      });
+      setBookings(data)
+    } catch (error) {
+      console.log(error)
+    } finally {
+      if (showLoader)
+        setLoading(false)
+    }
+  };
 
   useEffect(() => {
-    const fetch = async () => {
-      setLoading(true);
-      try {
-        const { data } = await axios.get("/api/partner/bookings");
-        console.log(data);
-        setBookings(data);
-        setLoading(false);
-      } catch (error) {
-        console.log(error);
-        setLoading(false);
+    fetchBookings(true)
+  }, [])
+
+  useEffect(() => {
+    const socket = getSocket();
+
+    const registerIndentity = () => {
+      if (userData?._id) {
+        socket.emit("identity", userData._id)
       }
     };
-    fetch();
-  }, []);
+
+    registerIndentity();
+    socket.on("connect", registerIndentity);
+
+    const handleRefreshBookings = () => {
+      fetchBookings(false);
+    };
+
+    socket.on("booking-updated", handleRefreshBookings);
+    socket.on("new-booking", handleRefreshBookings);
+
+    return () => {
+      socket.off("connect", registerIndentity)
+      socket.off("booking-updated", handleRefreshBookings)
+      socket.off("new-booking", handleRefreshBookings);
+    };
+  }, [userData?._id]);
+
 
   const formatDate = (dateString: string) => {
     const date = new Date(dateString);
@@ -301,10 +338,9 @@ function page() {
                         <span className="text-xs text-gray-500">Payment</span>
                         <span
                           className={`text-xs px-2 py-1 rounded-full
-                            ${
-                              b.paymentStatus === "paid"
-                                ? "bg-green-100 text-green-700"
-                                : "bg-yellow-100 text-yellow-700"
+                            ${b.paymentStatus === "paid"
+                              ? "bg-green-100 text-green-700"
+                              : "bg-yellow-100 text-yellow-700"
                             }
                             `}
                         >
@@ -323,9 +359,9 @@ function page() {
                           </button>
                         </div>
                       )}
-                    </div> 
+                    </div>
 
-                    
+
                   </div>
                 </motion.div>
               ))}
