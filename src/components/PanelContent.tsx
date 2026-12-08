@@ -121,6 +121,34 @@ function PanelContent({ isActive, displayEta, displayDistance, cfg, status, book
                 </motion.div>
             )}
 
+            {currentRole === "user" && (booking?.bookingStatus === "confirmed" || status === "confirmed") && booking?.pickUpOtp && (
+                <div className='mx-5 lg:mx-6 bg-amber-50 border border-amber-200 rounded-2xl p-4 flex items-center justify-between gap-3'>
+
+                    <div>
+                        <p className='text-[10px] font-bold uppercase tracking-wider text-amber-700'>Pickup OTP</p>
+                        <p className='text-xs text-amber-600 mt-0.5'>Share with driver to start the ride</p>
+                    </div>
+
+                    <span className='text-2xl font-black tracking-[0.25em] text-zinc-900 bg-white px-3 py-1.5 rounded-xl border border-amber-200'>
+                        {booking.pickUpOtp}
+                    </span>
+                </div>
+            )}
+
+            {currentRole === "user" && (booking?.bookingStatus === "started" || status === "started") && booking?.dropOtp && (
+                <div className='mx-5 lg:mx-6 bg-emerald-50 border border-emerald-200 rounded-2xl p-4 flex items-center justify-between gap-3'>
+
+                    <div>
+                        <p className='text-[10px] font-bold uppercase tracking-wider text-emerald-700'>Drop OTP</p>
+                        <p className='text-xs text-emerald-600 mt-0.5'>Share with driver to complete ride</p>
+                    </div>
+
+                    <span className='text-2xl font-black tracking-[0.2em] text-zinc-900 bg-white px-3 py-1.5 rounded-xl border border-emerald-200'>
+                        {booking.dropOtp}
+                    </span>
+                </div>
+            )}
+
             <AnimatePresence>
                 {chatOpen && canChat && (
                     <motion.div

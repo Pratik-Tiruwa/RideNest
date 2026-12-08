@@ -137,11 +137,22 @@ function page() {
                     bookingStatus: data.bookingStatus
                 } : prev);
             }
+        });
+
+        socket.on("ride-otp", (data:any) => { 
+            if(data?.pickUpOtp || data?.dropOtp) { 
+                setBooking((prev:any) => prev ? { 
+                    ...prev, 
+                    ...(data.pickUpOtp ? {pickUpOtp:data.pickUpOtp} : {}),
+                    ...(data.dropOtp ? {dropOtp:data.dropOtp} : {})
+                } : prev);
+            }
         })
         return () => {
             socket.off("join-ride")
             socket.off("driver-location")
             socket.off("ride-status-update")
+            socket.off("ride-otp");
         }
     }, [id])
 
