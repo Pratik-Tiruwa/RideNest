@@ -23,7 +23,7 @@ export async function POST(req: NextRequest) {
             if (secondsPassed < 60) {
                 const retryAfter = 60 - secondsPassed;
                 return NextResponse.json(
-                    { message: `Please wait ${retryAfter}s before resending OTP` },
+                    { message: `Please wait ${retryAfter}s before resending OTP`, retryAfter },
                     { status: 429 }
                 );
             }

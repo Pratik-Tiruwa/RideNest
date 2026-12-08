@@ -116,7 +116,7 @@ function page() {
     }, [pickUpCooldown]);
 
     useEffect(() => {
-        if (dropCooldown) return;
+        if (dropCooldown <= 0) return;
         const timer = setInterval(() => {
             setDropCooldown((prev) => (prev > 0 ? prev - 1 : 0));
         }, 1000);
@@ -153,7 +153,7 @@ function page() {
         try {
             const { data } = await axios.post("/api/partner/bookings/otp/drop/send", { bookingId: booking?._id })
             console.log(data);
-            setDropOtpError("");
+            setDropOtp("");
             setDropOtpMode(true)
             setDropCooldown(60);
         } catch (error: any) {
@@ -172,7 +172,7 @@ function page() {
         try {
             const { data } = await axios.post("/api/partner/bookings/otp/pickup/verify", { bookingId: booking?._id, otp })
             setOtpVerified(true)
-            setLoading(false)
+            setLoadingOtp(false)
             setOtpMode(false)
             setStatus("started")
             setBooking(prev => prev ? { ...prev, bookingStatus: "started" } : prev)
@@ -330,7 +330,7 @@ function page() {
                 <motion.button
                     whileTap={{ scale: 0.92 }}
                     onClick={() => router.push("/")}
-                    className='absolute top-4 left-4 z-[500] flex items-center gap-2 bg-white/95 backdrop-blur-sm hover:bg-white text-zinc-900 px-3.5 py-2 rounded-full shadow-lg border border-zinc-200 text-sm font-semibold transition cursor-pointer'
+                    className='absolute top-4 left-4 z-500 flex items-center gap-2 bg-white/95 backdrop-blur-sm hover:bg-white text-zinc-900 px-3.5 py-2 rounded-full shadow-lg border border-zinc-200 text-sm font-semibold transition cursor-pointer'
                 >
                     <ArrowLeft size={16} />
                     <span>Back to Home</span>
@@ -457,7 +457,7 @@ function page() {
                                             type="button"
                                             onClick={handleSendPickUpOtp}
                                             disabled={pickUpCooldown > 0 || resendingPickUp}
-                                            className='text-xs font-semibold text-zinc-700 hover:text-black disabled:text-zinc-400 underline underline-offset-2 disabled:no-underline cursor-pointer disabled:cursor-not-allowed transition'
+                                            className='w-full bg-zinc-900 hover:bg-zinc-800 disabled:opacity-40 text-white py-2.5 rounded-xl text-sm font-bold active:scale-[0.97] transiiton-all cursor-pointer disabled:cursor-not-allowed'
                                         >
                                             {resendingPickUp ? "Sending OTP ..." : pickUpCooldown > 0 ? `Resend OTP in ${pickUpCooldown}s` : "Resend OTP"}
                                         </button>
@@ -541,7 +541,7 @@ function page() {
                                             type='button'
                                             onClick={handleSendDropOtp}
                                             disabled={dropCooldown > 0 || resendingDrop}
-                                            className='text-xs font-semibold text-zinc-700 hover:text-black disabled:text-zinc-400 underline underline-offset-2 disabled:no-underline cursor-pointer disabled:cursor-not-allowed transition'
+                                            className='w-full bg-zinc-900 hover:bg-zinc-800 disabled:opacity-40 text-white py-2.5 rounded-xl text-sm font-bold active:scale-[0.97] transiton-all cursor-pointer disabled:cursor-not-allowed'
                                         >
                                             {resendingDrop ? "Sending OTP ..." : dropCooldown > 0 ? `Resend OTP in ${dropCooldown}s` : "Resend OTP"}
                                         </button>
@@ -684,7 +684,7 @@ function page() {
                                                 type='button'
                                                 onClick={handleSendPickUpOtp}
                                                 disabled={pickUpCooldown > 0 || resendingPickUp}
-                                                className='text-xs fotn-semibold text-zinc-700 hover:text-black diabled:texxt-zinc-400 underline underline-offset-2 disabled:no-underline cursor-pointer disabled:cursor-not-allowed transition'
+                                                className='w-full bg-zinc-900 hover:bg-zinc-800 disabled:opacity-40 text-whote py-2.5 rounded-xl text-sm font-bold active:scale-[0.97] transition-all cursor-pointer disabled:cursor-not-allowed'
                                             >
                                                 {resendingPickUp ? "Sending OTP ..." : pickUpCooldown > 0 ? `Resend OTP in ${pickUpCooldown}s` : "Resend OTP"}
                                             </button>
@@ -745,7 +745,7 @@ function page() {
                                         <div className='flex justify-center'>
                                             <input
                                                 type='text'
-                                                value={otp}
+                                                value={dropOtp}
                                                 maxLength={4}
                                                 onChange={(e) => { setDropOtp(e.target.value.replace(/\D/g, "")); setDropOtpError(""); }}
                                                 placeholder='. . . .'
@@ -768,7 +768,7 @@ function page() {
                                                 type='button'
                                                 onClick={handleSendDropOtp}
                                                 disabled={dropCooldown > 0 || resendingDrop}
-                                                className='text-xs font-semibold text-zinc-700 hocer:text-black disabled:text-zinc-400 underline underline-offset-2 disabled:no-underline curosr-pointer disabled:cursor-not-allowed transition'
+                                                className='w-full bg-zinc-900 hover:bg-zinc-800 disabled:opacity-40 text-white py-2.5 rounded-xl text-sm font-bold active:scale-[0.97] transition-all cursor-pointer disabled:cursor-not-allowed'
                                             >
                                                 {resendingDrop ? "Sending OTP ..." : dropCooldown > 0 ? `Resend OTP in ${dropCooldown}s` : "Resend OTP"}
                                             </button>
