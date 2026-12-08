@@ -146,8 +146,9 @@ function PartnerDashboard() {
             <div className='relative flex justify-between'>
               {STEPS.map((s, index) => {
 
-                const completed = s.id < activeStep
-                const active = s.id == activeStep
+                const isLive = s.id === 8 && activeStep === 8 && vehicleData?.status === "approved";
+                const completed = s.id < activeStep || isLive;
+                const active = s.id == activeStep && !isLive;
                 const locked = s.id > activeStep
 
                 return (
