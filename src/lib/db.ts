@@ -27,10 +27,12 @@ const connectDb = async () => {
     }
 
     try {
-        const connection = await cached.promise
-        return connection
+        cached.connection = await cached.promise
+        return cached.connection;
     } catch (error) {
+        cached.promise = null;
         console.log(error)
+        throw error;
     }
 }
 
