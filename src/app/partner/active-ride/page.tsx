@@ -108,8 +108,11 @@ function page() {
     const statusRef = useRef(status);
     statusRef.current = status;
 
+    const isPickUpCoolDown = pickUpCooldown > 0;
+    const isDropCoolDown = dropCooldown > 0;
+
     useEffect(() => {
-        if (pickUpCooldown <= 0) return;
+        if (!isPickUpCoolDown) return;
         const timer = setInterval(() => {
             setPickUpCooldown((prev) => (prev > 0 ? prev - 1 : 0));
         }, 1000);
@@ -117,10 +120,10 @@ function page() {
         return () => {
             clearInterval(timer);
         }
-    }, [pickUpCooldown]);
+    }, [isPickUpCoolDown]);
 
     useEffect(() => {
-        if (dropCooldown <= 0) return;
+        if (!isDropCoolDown) return;
         const timer = setInterval(() => {
             setDropCooldown((prev) => (prev > 0 ? prev - 1 : 0));
         }, 1000);
@@ -128,7 +131,7 @@ function page() {
         return () => {
             clearInterval(timer);
         }
-    }, [dropCooldown]);
+    }, [isDropCoolDown]);
 
     const handleSendPickUpOtp = async () => {
         setResendingPickUp(true);
