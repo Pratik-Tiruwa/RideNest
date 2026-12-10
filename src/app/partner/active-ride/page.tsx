@@ -2,7 +2,7 @@
 import dynamic from 'next/dynamic'
 import { BookingStatus, IBooking, PaymentStatus } from '@/models/booking.model'
 import axios from 'axios'
-import React, { useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from "motion/react"
 import { ArrowLeft, ArrowRight, ChevronUp, KeyRound, MapPin, Navigation, Zap } from 'lucide-react'
 import PanelContent from '@/components/PanelContent'
@@ -103,6 +103,10 @@ function page() {
 
     const [dropCooldown, setDropCooldown] = useState(0);
     const [resendingDrop, setResendingDrop] = useState(false);
+
+    const lastEmitRef = useRef<number>(0);
+    const statusRef = useRef(status);
+    statusRef.current = status;
 
     useEffect(() => {
         if (pickUpCooldown <= 0) return;
@@ -239,12 +243,16 @@ function page() {
             const lon = pos.coords.longitude
             setDriverPos([lat, lon])
 
-            socket.emit("driver-location-update", {
-                bookingId: booking?._id,
-                latitude: lat,
-                longitude: lon,
-                status: status
-            })
+            const now = Date.now()
+            if (booking?._id && now - lastEmitRef.current >= 2500) {
+                lastEmitRef.current = now
+                socket.emit("driver-location-update", {
+                    bookingId: booking._id,
+                    latitude: lat,
+                    longitude: lon,
+                    status: statusRef.current
+                })
+            }
         },
             (error) => { console.log("gps error", error) },
             { enableHighAccuracy: true, maximumAge: 2000, timeout: 10000 }
@@ -258,6 +266,18 @@ function page() {
         const socket = getSocket();
         socket.emit("join-ride", booking._id);
     }, [booking?._id])
+
+    const handleStats = useCallback(({ distanceToPickUp, etaToPickUp, distanceToDrop, etaToDrop }: {
+        distanceToPickUp: number;
+        etaToPickUp: number;
+        distanceToDrop: number;
+        etaToDrop: number;
+    }) => {
+        setDistanceToPickUp(distanceToPickUp)
+        setEtaToPickUp(etaToPickUp)
+        setDistanceToDrop(distanceToDrop)
+        setEtaToDrop(etaToDrop)
+    }, [])
 
     if (loading) {
         return (
@@ -327,12 +347,7 @@ function page() {
                     pickUpLocation={pickUpPos}
                     dropLocation={dropPos}
                     mapStatus={MAP_STATUS[booking?.bookingStatus!]}
-                    onStats={({ distanceToPickUp, etaToPickUp, distanceToDrop, etaToDrop }) => {
-                        setDistanceToPickUp(distanceToPickUp)
-                        setEtaToPickUp(etaToPickUp)
-                        setDistanceToDrop(distanceToDrop)
-                        setEtaToDrop(etaToDrop)
-                    }}
+                    onStats={handleStats}
                 />
 
 
