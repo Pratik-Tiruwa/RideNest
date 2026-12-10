@@ -1,17 +1,18 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { MapContainer, Marker, Polyline, TileLayer } from 'react-leaflet'
 import L from "leaflet"
 import axios from 'axios'
+import { haversineKm } from '@/lib/geocoding'
 
 type Props = {
     driverLocation: [number, number] | null,
     pickUpLocation: [number, number] | null,
     dropLocation: [number, number] | null,
     mapStatus: "arriving" | "ongoing" | "completed"
-    onStats:(data:{
-        distanceToPickUp: number, 
-        etaToPickUp: number, 
-        distanceToDrop: number, 
+    onStats: (data: {
+        distanceToPickUp: number,
+        etaToPickUp: number,
+        distanceToDrop: number,
         etaToDrop: number
     }) => void
 
@@ -86,38 +87,51 @@ function LiveRideMap({ driverLocation, pickUpLocation, dropLocation, mapStatus, 
     const [routeToPickUp, setRouteToPickUp] = useState<[number, number][]>([])
     const [routeToDrop, setRouteToDrop] = useState<[number, number][]>([])
 
+    const lastFetchedPosRef = useRef<[number, number] | null>(null)
+    const lastFetchedAtRef = useRef<number>(0)
+    const lastMapStatusRef = useRef<string>("")
+
     const isValidDriver = isValidCoords(driverLocation);
     const isValidPickUp = isValidCoords(pickUpLocation);
     const isValidDrop = isValidCoords(dropLocation);
 
     useEffect(() => {
         if (!isValidDriver || !isValidPickUp || !isValidDrop) return;
+
+        const now = Date.now();
+        const statusChanged = lastMapStatusRef.current !== mapStatus;
+        const movedKm = lastFetchedPosRef.current ? haversineKm(lastFetchedPosRef.current, driverLocation) : Infinity;
+
+
+        if (!statusChanged && movedKm < 0.05 && now - lastFetchedAtRef.current < 10000) {
+            return;
+        }
+
+        lastFetchedPosRef.current = driverLocation;
+        lastFetchedAtRef.current = now;
+        lastMapStatusRef.current = mapStatus;
+
+
+        const controller = new AbortController();
         const [pLat, pLon] = pickUpLocation;
         const [dLat, dLon] = dropLocation;
         const [drLat, drLon] = driverLocation;
 
         const getRoute = async (startLat: number, startLon: number, endLat: number, endLon: number) => {
             const res = await axios.get(
-                `https://router.project-osrm.org/route/v1/driving/${startLon},${startLat};${endLon},${endLat}?overview=full&geometries=geojson`)
+                `https://router.project-osrm.org/route/v1/driving/${startLon},${startLat};${endLon},${endLat}?overview=full&geometries=geojson`,
+                { signal: controller.signal }
+            )
             return res.data.routes?.[0]
         }
 
         const fetchRoutes = async () => {
             try {
                 if (mapStatus === "arriving") {
-                    const pickUpRoute = await getRoute(
-                        drLat,
-                        drLon,
-                        pLat,
-                        pLon
-                    )
-
-                    const dropRoute = await getRoute(
-                        dLat,
-                        dLon,
-                        drLat,
-                        drLon
-                    )
+                    const [pickUpRoute, dropRoute] = await Promise.all([
+                        getRoute(drLat, drLon, pLat, pLon),
+                        getRoute(dLat, dLon, drLat, drLon)
+                    ])
 
                     if (pickUpRoute) {
                         setRouteToPickUp(pickUpRoute.geometry.coordinates.map(([lon, lat]: number[]) => [lat, lon]))
@@ -125,13 +139,13 @@ function LiveRideMap({ driverLocation, pickUpLocation, dropLocation, mapStatus, 
 
                     if (dropRoute) {
                         setRouteToDrop(dropRoute.geometry.coordinates.map(([lon, lat]: number[]) => [lat, lon]))
-                    } 
+                    }
 
                     onStats?.({
-                        distanceToPickUp:(pickUpRoute?.distance ?? 0)/1000,
-                        etaToPickUp:(pickUpRoute?.duration ?? 0)/60, 
-                        distanceToDrop: (dropRoute?.distance ?? 0)/1000, 
-                        etaToDrop: (dropRoute?.duration ?? 0)/60
+                        distanceToPickUp: (pickUpRoute?.distance ?? 0) / 1000,
+                        etaToPickUp: (pickUpRoute?.duration ?? 0) / 60,
+                        distanceToDrop: (dropRoute?.distance ?? 0) / 1000,
+                        etaToDrop: (dropRoute?.duration ?? 0) / 60
                     })
 
                 } else {
@@ -144,23 +158,24 @@ function LiveRideMap({ driverLocation, pickUpLocation, dropLocation, mapStatus, 
                     )
                     if (dropRoute) {
                         setRouteToDrop(dropRoute.geometry.coordinates.map(([lon, lat]: number[]) => [lat, lon]))
-                    } 
+                    }
 
                     onStats?.({
-                        distanceToPickUp:0,
-                        etaToPickUp:0,
-                        distanceToDrop: (dropRoute?.distance ?? 0)/1000, 
-                        etaToDrop: (dropRoute?.duration ?? 0)/60
+                        distanceToPickUp: 0,
+                        etaToPickUp: 0,
+                        distanceToDrop: (dropRoute?.distance ?? 0) / 1000,
+                        etaToDrop: (dropRoute?.duration ?? 0) / 60
                     })
 
                 }
             } catch (error) {
-                console.log(error)
+                if (!axios.isCancel(error)) console.log(error)
             }
-        }
+        };
 
         fetchRoutes();
-    }, [driverLocation, mapStatus])
+        return () => controller.abort();
+    }, [driverLocation?.[0], driverLocation?.[1], mapStatus])
 
     const showPickUpMarker = mapStatus === "arriving"
     const showPickUpRoute = mapStatus === "arriving" && routeToPickUp.length > 0
@@ -183,7 +198,6 @@ function LiveRideMap({ driverLocation, pickUpLocation, dropLocation, mapStatus, 
                     <Marker
                         position={pickUpLocation}
                         icon={pickUpIcon}
-                        draggable
                     />
                 )}
 
@@ -191,7 +205,6 @@ function LiveRideMap({ driverLocation, pickUpLocation, dropLocation, mapStatus, 
                     <Marker
                         position={dropLocation}
                         icon={dropIcon}
-                        draggable
                     />
                 )}
 
@@ -199,7 +212,6 @@ function LiveRideMap({ driverLocation, pickUpLocation, dropLocation, mapStatus, 
                     <Marker
                         position={driverLocation}
                         icon={driverIcon}
-                        draggable
                     />
                 )}
 
@@ -215,4 +227,4 @@ function LiveRideMap({ driverLocation, pickUpLocation, dropLocation, mapStatus, 
     )
 }
 
-export default LiveRideMap
+export default React.memo(LiveRideMap);

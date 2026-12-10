@@ -257,20 +257,6 @@ function page() {
         if (!booking?._id) return;
         const socket = getSocket();
         socket.emit("join-ride", booking._id);
-
-        const handleDriverLocation = (data: any, maybeLon?: any) => {
-            if (typeof data === "object" && data !== null && typeof data.latitude === "number" && typeof data.longitude === "number") {
-                setDriverPos([data.latitude, data.longitude]);
-            } else if (typeof data === "number" && typeof maybeLon === "number") {
-                setDriverPos([data, maybeLon]);
-            }
-        };
-
-        socket.on("driver-location", handleDriverLocation);
-        return () => {
-            socket.off("join-ride");
-            socket.off("driver-location", handleDriverLocation);
-        };
     }, [booking?._id])
 
     if (loading) {
