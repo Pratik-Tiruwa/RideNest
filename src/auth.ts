@@ -68,7 +68,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
             }
             return true
         },
-        async jwt({ token, user }) {
+        async jwt({ token, user, trigger }) {
             // eslint-disable-next-line @typescript-eslint/no-unused-expressions
 
             if (user) {
@@ -76,20 +76,26 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
                     token.id = user.id,
                     token.email = user.email,
                     token.role = user.role
+                token.roleSynedcAt = Date.now();
             }
+
+            const SYNC_INTERVAL_MS = 5 * 60 * 1000;
+            const shouldSync = trigger === "update" || !token.role || !token.roleSyncedAt || Date.now() - (token.roleSyncedAt as number) > SYNC_INTERVAL_MS;
 
             // DB se hamesha fresh role sync kareing (Google login aur role updates dono ke liye zaroori) 
-            
-            if (token.email) {
+
+            if (token.email && shouldSync) {
                 await connectDb();
-                const dbUser = await User.findOne({ email: token.email });
+                const dbUser = await User.findOne({ email: token.email })
+                    .select("_id role")
+                    .lean<{ _id: any; role: string } | null>();
 
-                if(dbUser) { 
+                if (dbUser) {
                     token.role = dbUser.role;
-                    token.id = dbUser._id.toString(); 
-                } 
+                    token.id = dbUser._id.toString();
+                    token.roleSyncedAt = Date.now();
+                }
             }
-
 
             return token
         },
