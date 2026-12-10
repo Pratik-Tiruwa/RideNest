@@ -38,14 +38,15 @@ const TOTAL_STEPS = STEPS.length;
 function PartnerDashboard() {
 
   const dispatch = useDispatch();
-  const [activeStep, setActiveStep] = useState(0)
   const { userData } = useSelector((state: RootState) => state.user)
+  const activeStep = userData ? userData.partnerOnBoardingSteps + 1 : 0;
   const router = useRouter()
   const [requestLoading, setRequestLoading] = useState(false)
   const [showPricing, setShowPricing] = useState(false)
   const [vehicleData, setVehicleData] = useState<IVehicle | null>(null)
 
   useEffect(() => {
+    if (!userData) return;
     const syncUser = async () => {
       try {
         const { data } = await axios.get('/api/user/me');
@@ -56,12 +57,6 @@ function PartnerDashboard() {
     }
     syncUser()
   }, [])
-
-  useEffect(() => {
-    if (userData) {
-      setActiveStep(userData.partnerOnBoardingSteps + 1)
-    }
-  }, [userData])
 
   const handleGetPricing = async () => {
     try {
