@@ -1,5 +1,5 @@
 import { Bike, Bus, Car, CarTaxiFront, ChevronLeft, ChevronRight, Sparkles, Truck } from 'lucide-react';
-import React, { useRef, useState } from 'react'
+import React, { useRef } from 'react'
 import { motion } from "motion/react"
 
 
@@ -14,7 +14,7 @@ const VEHICLE_CATEGORIES = [
 
 const VehicleSlider = () => {
 
-  const [hovered, setHovered] = useState<number | null>(null);
+  
   const sliderRef = useRef<HTMLDivElement>(null)
 
   const scroll = (dir : "left" | "right") => { 
@@ -95,91 +95,40 @@ const VehicleSlider = () => {
           >
 
             {
-              VEHICLE_CATEGORIES.map((c, i) => {
-                const isHovered = hovered == i;
-                return (
+              VEHICLE_CATEGORIES.map((c, i) => (
+                <motion.div
+                  key={i}
+                  initial={{ opacity: 0, y: 28 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true }}
+                  transition={{ delay: 0.1 + i * 0.08, duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+                  whileHover={{ y: -8 }}
+                  className='group relative min-w-55 sm:min-w-65 shrink-0 cursor-pointer'
+                >
+                  <div className='relative rounded-2xl border p-6 sm:p-7 overflow-hidden h-full bg-white border-zinc-200 shadow-[0_2px_16px_rgba(0,0,0,0.06)] group-hover:bg-zinc-950 group-hover:border-zinc-950 group-hover:shadow-[0_24px_56px_rgba(0,0,0,0.2)] transition-all duration-300'>
 
-                  <motion.div
-                    key={i}
-                    initial={{ opacity: 0, y: 28 }}
-                    whileInView={{ opacity: 1, y: 0 }}
-                    transition={{ delay: 0.1 + i * 0.08, duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
-                    onHoverStart={() => setHovered(i)}
-                    onHoverEnd={() => setHovered(null)}
-                    whileHover={{ y: -8 }}
-                    className='group relative min-w-[220px] sm:min-w-[260px] flex-shrink-0 cursor-pointer'
-                  >
+                    <div className='inline-flex items-center gap-1.5 border text-[9px] font-black uppercase tracking-[0.18rem] px-2.5 py-1.5 rounded-full mb-5 bg-zinc-100 text-zinc-500 border-zinc-200 group-hover:bg-white/12 group-hover:text-white group-hover:border-white/15 transition-colors duration-200'>
+                      <Sparkles size={8} />
+                      {c.tag}
+                    </div>
 
+                    <div className='w-14 h-14 rounded-2xl border flex items-center justify-center mb-5 bg-zinc-100 border-zinc-200 group-hover:bg-white/10 group-hover:border-white/15 transition-colors duration-200'>
+                      <div className='text-zinc-700 group-hover:text-white transition-colors duration-200'>
+                        <c.Icon size={24} strokeWidth={1.4} />
+                      </div>
+                    </div>
 
-                    <motion.div
-                      animate={{
-                        backgroundColor: isHovered ? "#09090b" : "#ffffff",
-                        borderColor: isHovered ? "#09090b" : "#e4e4e7",
-                        boxShadow: isHovered
-                          ? "0 24px 56px rgba(0,0,0,0.2)"
-                          : "0 2px 16px rgba(0,0,0,0.06)"
-                      }}
-                      transition={{ duration: 0.25 }}
-                      className='relative rounded-2xl border p-6 sm:p-7 overflow-hidden h-full'
-                    >
+                    <h3 className='text-lg font-black tracking-tight leading-none mb-2 text-zinc-950 group-hover:text-white transition-colors duration-200'>
+                      {c.title}
+                    </h3>
 
-                      <motion.div
-                        animate={{
-                          backgroundColor: isHovered ? "rgba(255, 255, 255, 0.12)" : "#f4f4f5",
-                          color: isHovered ? "#ffffff" : "#71717a",
-                          borderColor: isHovered ? "rgba(255,255,255,0.15)" : "#e4e4e7",
-                        }}
-                        className='inline-flex items-center gap-1.5 border text-[9px] font-black uppercase tracking-[0.18rem] px-2.5 py-1.5 rounded-full mb-5 transition-colors'
-                      >
-                        <Sparkles size={8} />
-                        {c.tag}
+                    <p className='text-xs font-medium leading-relaxed text-zinc-400 group-hover:text-white/50 transition-colors duration-200'>
+                      {c.desc}
+                    </p>
 
-                      </motion.div>
-
-                      <motion.div
-                        animate={{
-                          backgroundColor: isHovered ? "rgba(255,255,255,0.1)" : "#f4f4f5",
-                          borderColor: isHovered ? "rgba(255,255,255,0.15)" : "#e4e4e7",
-                        }}
-                        className='w-14 h-14 rounded-2xl border flex items-center justify-center mb-5 transition-colors'
-                      >
-
-
-                        <motion.div
-                          animate={{ color: isHovered ? "#ffffff" : "#3f3f46" }}
-                          transition={{ duration: 0.2 }}
-                        >
-
-                          <c.Icon size={24} strokeWidth={1.4} />
-
-                        </motion.div>
-
-
-
-                      </motion.div>
-
-
-                      <motion.h3
-                        animate={{ color: isHovered ? "#ffffff" : "#09090b" }}
-                        transition={{ duration: 0.2 }}
-                        className='text-lg font-black tracking-tight leading-none mb-2'
-                      >
-                        {c.title}
-                      </motion.h3>
-
-                      <motion.p
-                        animate={{ color: isHovered ? "rgba(255,255,255,0.5)" : "#a1a1aa" }}
-                        transition={{ duration: 0.2 }}
-                        className='text-xs font-medium leading-relaxed'
-                      >
-                        {c.desc}
-                      </motion.p>
-
-                    </motion.div>
-
-                  </motion.div>
-                )
-              })
+                  </div>
+                </motion.div>
+              ))
             }
 
           </div>
