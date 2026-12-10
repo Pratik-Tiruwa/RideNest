@@ -2,28 +2,67 @@
 import axios from 'axios'
 import { Send, Sparkle, X } from 'lucide-react'
 import React, { useEffect, useRef, useState } from 'react'
-import { motion } from "motion/react"
-import { useSelector } from 'react-redux'
-import { RootState } from '@/redux/store'
-import { AnimatePresence } from 'motion/react'
-import { current } from '@reduxjs/toolkit'
+import { motion, AnimatePresence } from "motion/react"
 import { getSocket } from '@/lib/socket'
 
 type message = {
+  _id?: string;
   bookingId: string,
   sender: "user" | "driver",
   text: string,
   createdAt: Date
 }
 
+const formatTime = (dateInput: Date | string) => {
+  const date = new Date(dateInput)
+  return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+}
+
+const MessageList = React.memo(({ messages, currentRole }: { messages: message[]; currentRole: string }) => {
+  if (messages.length === 0) {
+    return (
+      <div className='flex flex-col items-center justify-center h-full gap-3 py-16'>
+        <div className='w-12 h-12 rounded-2xl bg-zinc-100 flex items-center justify-center'>
+          <Send size={18} className='text-zinc-400' />
+        </div>
+        <p className='text-sm text-zinc-400 font-medium'>No messages yet</p>
+        <p className='text-xs text-zinc-300'>Start the conversation below</p>
+      </div>
+    )
+  }
+
+  return (
+    <>
+      {messages.map((m, i) => {
+        const isMine = m.sender === currentRole
+        return (
+          <motion.div
+            key={m._id || i}
+            initial={{ opacity: 0, y: 8, scale: 0.97 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+            className={`flex items-end gap-2 ${isMine ? "justify-end" : "justify-start"}`}
+          >
+            <div className={`max-w-[72%] px-3.5 py-2.5 text-sm leading-relaxed rounded-2xl shadow-sm
+              ${isMine ? "bg-zinc-950 text-white rounded-br-sm" : "bg-white border border-zinc-200 text-zinc-900 rounded-bl-sm"}
+            `}>
+              <p className='wrap-break-word'>{m.text}</p>
+              <span className='text-[8px] text-gray-200'>{formatTime(m.createdAt)}</span>
+            </div>
+          </motion.div>
+        )
+      })}
+    </>
+  )
+});
+MessageList.displayName = "MessageList";
+
 function RideChat({ currentRole, bookingId, userName, driverName }: any) {
 
   const otherName = currentRole == "user" ? driverName : userName
-  const myName = currentRole == "user" ? userName : driverName
   const [messages, setMessages] = useState<message[]>([])
   const [lastMessage, setLastMessage] = useState("")
   const [text, setText] = useState("")
-  const { userData } = useSelector((state: RootState) => state.user)
   const [suggestions, setSuggestions] = useState<string[]>([])
   const [showAI, setShowAI] = useState(false)
   const [aiLoading, setAiLoading] = useState(false)
@@ -83,17 +122,13 @@ function RideChat({ currentRole, bookingId, userName, driverName }: any) {
     }
   }
 
-  const formatTime = (dateInput: Date | string) => {
-    const date = new Date(dateInput)
-    return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
-  }
-
   useEffect(() => {
     if (!bookingId) return;
     getAllMsgs();
   }, [bookingId])
 
   useEffect(() => {
+    if (!bookingId) return;
     const socket = getSocket();
     socket.emit("join-ride", bookingId);
     const onMsg = (data: any) => {
@@ -121,44 +156,8 @@ function RideChat({ currentRole, bookingId, userName, driverName }: any) {
         </div>
       </div>
 
-      <div className='flex-1 overflow-y-auto px-4 py-4 space-y-3 bg-zinc-50
-      ' style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}>
-
-        <style>{`div::-webkit-scrollbar {display: none}`}</style>
-
-        {messages.length === 0 && (
-          <div className='flex flex-col items-center justify-center h-full gap-3 py-16'>
-            <div className='w-12 h-12 rounded-2xl bg-zinc-100 flex items-center justify-center'>
-              <Send size={18} className='text-zinc-400' />
-            </div>
-            <p className='text-sm text-zinc-400 font-medium'>No messages yet</p>
-            <p className='text-xs text-zinc-300'>Start the conversation below</p>
-          </div>
-        )}
-
-        {messages.length > 0 && (
-          messages.map((m, i) => {
-            const isMine = m.sender === currentRole
-            return (
-              <motion.div
-                key={i}
-                initial={{ opacity: 0, y: 8, scale: 0.97 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
-                className={`flex items-end gap-2 ${isMine ? "justify-end" : "justify-start"}`}
-              >
-
-                <div className={`max-w-[72%] px-3.5 py-2.5 text-sm leading-relaxed rounded-2xl shadow-sm 
-                  ${isMine ? "bg-zinc-950 text-white rounded-br-sm" : "bg-white border border-zinc-200 text-zinc-900 rounded-bl-sm"}
-                    `}>
-                  <p className='wrap-break-word'>{m.text}</p>
-                  <span className='text-[8px] text-gray-200'>{formatTime(m.createdAt)}</span>
-                </div>
-
-              </motion.div>
-            )
-          })
-        )}
+      <div className='flex-1 overflow-y-auto px-4 py-4 space-y-3 bg-zinc-50 no-scrollbar'>
+        <MessageList messages={messages} currentRole={currentRole} />
         <div ref={messagesEndRef} />
       </div>
 
