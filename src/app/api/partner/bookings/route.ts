@@ -18,9 +18,20 @@ export async function GET(req: NextRequest) {
         }
 
         const driver = await User.findOne({ email: session.user.email })
+        .select("_id")
+        .lean(); 
 
-        const bookings = await Booking.find({ driver }).populate("user driver vehicle")
+        if(!driver) { 
+            return NextResponse.json(
+                {message : "driver not found"}, 
+                {status : 404}
+            )
+        }
+
+        const bookings = await Booking.find({ driver : driver._id }).populate("user", "name email mobileNumber")
+        .populate("vehicle", "type vehicleModel number")
             .sort({ createdAt: -1 })
+            .lean();
 
         return NextResponse.json(
             bookings,
