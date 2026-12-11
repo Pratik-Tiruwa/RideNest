@@ -325,7 +325,7 @@ function Navbar() {
         )}
       </AnimatePresence >
 
-      <AuthModel isOpen={authOpen} onClose={() => setAuthOpen(false)} />
+        {authOpen && <AuthModel isOpen={authOpen} onClose={()=>setAuthOpen(false)} />}
     </>
   )
 }

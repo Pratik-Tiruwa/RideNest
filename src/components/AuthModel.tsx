@@ -1,13 +1,13 @@
 'use client'
 import React, { useState, useEffect } from 'react'
-import { AnimatePresence, motion, useScroll } from 'motion/react'
+import { AnimatePresence, motion } from 'motion/react'
 import { CircleDashed, X } from 'lucide-react'
 import Image from 'next/image'
 import { Mail } from 'lucide-react'
 import { Lock } from 'lucide-react'
 import { User } from 'lucide-react'
 import axios from 'axios'
-import { signIn, useSession } from 'next-auth/react'
+import {signIn } from 'next-auth/react'
 import { useDispatch } from 'react-redux'
 import { setUserData } from '@/redux/userSlice'
 import { useRouter } from 'next/navigation'
@@ -29,10 +29,6 @@ const AuthModel = ({ isOpen, onClose }: propType) => {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState("")
   const [otp, setOtp] = useState(["", "", "", "", "", ""])
-
-
-  const session = useSession();
-  console.log(session)
 
   useEffect(() => {
     if (isOpen && step === "otp") {
