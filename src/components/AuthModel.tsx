@@ -67,7 +67,6 @@ const AuthModel = ({ isOpen, onClose }: propType) => {
       const { data } = await axios.post("/api/auth/verify-email", {
         email, otp: otp.join("")
       })
-      console.log(data)
       setOtp(["", "", "", "", "", ""])
       setError("")
       setStep("login")
@@ -98,7 +97,6 @@ const AuthModel = ({ isOpen, onClose }: propType) => {
         setLoading(false)
         onClose()
       }
-      console.log(res)
     } catch (err: any) {
       setLoading(false)
       setError("Login failed")

@@ -66,7 +66,6 @@ function Navbar() {
   const fetchCount = async () => {
     try {
       const { data } = await axios.get("/api/partner/bookings/pending-requests-count")
-      console.log(data)
       setPendingCount(data)
     } catch (error) {
       console.log(error)

@@ -1,7 +1,7 @@
 'use client'
 import axios from 'axios'
 import { BarChart2, Star, TrendingDown, TrendingUp, Zap } from 'lucide-react'
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import { AnimatePresence, motion } from "motion/react"
 import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, XAxis, YAxis } from 'recharts'
 
@@ -9,6 +9,8 @@ type Earning = {
     earnings: number,
     date: string
 }
+
+const fmt = (n: number) => "₹" + n.toLocaleString()
 
 function PartnerEarning() {
     const [earningData, setEarningData] = useState<Earning[]>([])
@@ -26,47 +28,47 @@ function PartnerEarning() {
         fetchEarning()
     }, [])
 
-    const total = earningData.reduce((a, d) => a + d.earnings, 0)
-    const avg = earningData.length ? Math.round(total / earningData.length) : 0
-    const maxEarn = earningData.length ? Math.max(...earningData.map((d) => d.earnings)) : 0
-    const bestDay = earningData.find(d => d.earnings === maxEarn)
-    const todayEarn = earningData[earningData.length - 1]
-    const yesterdayEarn = earningData[earningData.length - 2]
-    const deltaEarn = todayEarn && yesterdayEarn ? todayEarn.earnings - yesterdayEarn.earnings : 0
-    const deltaEarnPositive = deltaEarn >= 0
-    const deltaEarnPercent = yesterdayEarn ? Math.abs(Math.round((deltaEarn / yesterdayEarn.earnings) * 100)) : 0
+    const { total, maxEarn, deltaEarnPositive, deltaEarnPercent, metrics } = useMemo(() => {
+        const total = earningData.reduce((a, d) => a + d.earnings, 0)
+        const avg = earningData.length ? Math.round(total / earningData.length) : 0
+        const maxEarn = earningData.length ? Math.max(...earningData.map((d) => d.earnings)) : 0
+        const bestDay = earningData.find(d => d.earnings === maxEarn)
+        const todayEarn = earningData[earningData.length - 1]
+        const yesterdayEarn = earningData[earningData.length - 2]
+        const deltaEarn = todayEarn && yesterdayEarn ? todayEarn.earnings - yesterdayEarn.earnings : 0
+        const deltaEarnPositive = deltaEarn >= 0
+        const deltaEarnPercent = yesterdayEarn ? Math.abs(Math.round((deltaEarn / yesterdayEarn.earnings) * 100)) : 0
 
-    const fmt = (n: number) => {
-        return "₹" + n.toLocaleString()
-    }
+        const metrics = [
+            {
+                label: "Best Day",
+                value: fmt(maxEarn),
+                sub: bestDay?.date ?? "-",
+                icon: <Star size={14} />,
+                color: "text-violet-600",
+                bg: "bg-violet-50"
+            },
+            {
+                label: "Daily Avg",
+                value: fmt(avg),
+                sub: "per day",
+                icon: <BarChart2 size={14} />,
+                color: "text-blue-600",
+                bg: "bg-blue-50"
+            },
+            {
+                label: "Today",
+                value: todayEarn ? fmt(todayEarn.earnings) : "-",
+                sub: todayEarn && yesterdayEarn
+                    ? `${deltaEarnPositive ? "+" : ""} ${fmt(deltaEarn)} vs yesterday` : "-",
+                icon: <Zap size={14} />,
+                color: "text-emerald-600",
+                bg: "bg-emerald-50"
+            }
+        ]
 
-    const metrics = [
-        {
-            label: "Best Day",
-            value: fmt(maxEarn),
-            sub: bestDay?.date ?? "-",
-            icon: <Star size={14} />,
-            color: "text-violet-600",
-            bg: "bg-violet-50"
-        },
-        {
-            label: "Daily Avg",
-            value: fmt(avg),
-            sub: "per day",
-            icon: <BarChart2 size={14} />,
-            color: "text-blue-600",
-            bg: "bg-blue-50"
-        },
-        {
-            label: "Today",
-            value: todayEarn ? fmt(todayEarn.earnings) : "-",
-            sub: todayEarn && yesterdayEarn
-                ? `${deltaEarnPositive ? "+" : ""} ${fmt(deltaEarn)} vs yesterday` : "-",
-            icon: <Zap size={14} />,
-            color: "text-emerald-600",
-            bg: "bg-emerald-50"
-        }
-    ]
+        return { total, maxEarn, deltaEarnPositive, deltaEarnPercent, metrics }
+    }, [earningData])
 
     return (
         <div className='bg-white rounded-3xl border border-gray-100 shadow-sm p-6 w-full'>

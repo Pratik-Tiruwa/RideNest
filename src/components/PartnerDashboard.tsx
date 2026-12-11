@@ -61,7 +61,6 @@ function PartnerDashboard() {
   const handleGetPricing = async () => {
     try {
       const { data } = await axios.get("/api/partner/onboarding/pricing")
-      console.log(data)
       setVehicleData(data)
     } catch (error) {
       console.log(error)

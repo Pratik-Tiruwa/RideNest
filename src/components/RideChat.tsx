@@ -83,7 +83,6 @@ function RideChat({ currentRole, bookingId, userName, driverName }: any) {
         text,
         bookingId
       })
-      console.log(data)
       socket.emit("chat-message", data)
       setText("");
     } catch (error) {
@@ -98,7 +97,6 @@ function RideChat({ currentRole, bookingId, userName, driverName }: any) {
           bookingId
         }
       })
-      console.log(data)
       setMessages(data)
     } catch (error) {
       console.log(error)
@@ -113,7 +111,6 @@ function RideChat({ currentRole, bookingId, userName, driverName }: any) {
         role: currentRole,
         lastMessage
       })
-      console.log(data)
       setSuggestions(data.suggestions)
       setAiLoading(false)
     } catch (error) {

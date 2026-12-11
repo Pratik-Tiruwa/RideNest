@@ -87,15 +87,6 @@ function SearchMap({ pickUp, drop, pickUpCoords, dropCoords, onDistance, onChang
   const [ready, setReady] = useState(false)
   const initialLoaded = useRef(false)
 
-  // Sync internal state only if not already initialized
-  useEffect(() => {
-    if (!p1 && pickUpCoords) setP1(pickUpCoords)
-  }, [pickUpCoords, p1])
-
-  useEffect(() => {
-    if (!p2 && dropCoords) setP2(dropCoords)
-  }, [dropCoords, p2])
-
   const geoCoding = async (q: string): Promise<[number, number] | null> => {
     try {
       const results = await searchPlaces(q)
