@@ -1,5 +1,6 @@
 import { auth } from "@/auth";
 import connectDb from "@/lib/db";
+import { requireValidObjectId } from "@/lib/validation";
 import PartnerBank from "@/models/partnerBank.model";
 import PartnerDocs from "@/models/partnerDocs.model";
 import User from "@/models/user.model";
@@ -22,6 +23,8 @@ export async function GET(
         }
         await connectDb();
         const partnerId = (await context.params).id
+        const invalidId = requireValidObjectId(partnerId, "partnerId");
+        if (invalidId) return invalidId;
         
         const partner = await User.findById(partnerId).select("-password -otp -otpExpiresAt") 
 

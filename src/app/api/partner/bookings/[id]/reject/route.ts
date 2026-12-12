@@ -1,4 +1,5 @@
 import { requireAuth, requireOwnership } from "@/lib/apiAuth";
+import { requireValidObjectId } from "@/lib/validation";
 import connectDb from "@/lib/db";
 import Booking from "@/models/booking.model";
 import { emitToSocket } from "@/lib/socketEmit";
@@ -13,6 +14,9 @@ export async function POST(
         if (authResult.error) return authResult.error;
 
         const id = (await context.params).id
+
+        const invalidId = requireValidObjectId(id, "bookingId");
+        if (invalidId) return invalidId;
         await connectDb()
 
         const booking = await Booking.findById(id)

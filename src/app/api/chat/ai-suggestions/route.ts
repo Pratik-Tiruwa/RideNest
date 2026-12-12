@@ -1,4 +1,5 @@
 import { requireAuth, requireRideParticipant } from "@/lib/apiAuth";
+import { requireValidObjectId } from "@/lib/validation";
 import connectDb from "@/lib/db"
 import Booking from "@/models/booking.model";
 import axios from "axios";
@@ -15,12 +16,8 @@ export async function POST(req: NextRequest) {
 
         const { bookingId, lastMessage, role } = await req.json()
 
-        if (!bookingId) {
-            return NextResponse.json(
-                { message: "bookingId is required" },
-                { status: 400 }
-            )
-        }
+        const invalidId = requireValidObjectId(bookingId, "bookingId");
+        if (invalidId) return invalidId;
 
         const booking = await Booking.findById(bookingId).select("user driver");
         if (!booking) {

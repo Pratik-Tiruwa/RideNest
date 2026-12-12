@@ -1,5 +1,6 @@
 import { auth } from "@/auth";
 import connectDb from "@/lib/db";
+import { requireValidObjectId } from "@/lib/validation";
 import Vehicle from "@/models/vehicle.model";
 import { NextRequest } from "next/server";
 
@@ -17,6 +18,8 @@ export async function GET(
         }
         await connectDb(); 
         const vehicleId = (await context.params).id
+        const invalidId = requireValidObjectId(vehicleId, "vehicleId");
+        if (invalidId) return invalidId;
         const vehicle = await Vehicle.findById(vehicleId).populate("owner")
 
         if(!vehicle) { 

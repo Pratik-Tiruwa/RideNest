@@ -1,4 +1,5 @@
 import { requireAuth } from "@/lib/apiAuth";
+import { requireValidObjectId } from "@/lib/validation";
 import connectDb from "@/lib/db";
 import User from "@/models/user.model";
 import { NextRequest } from "next/server";
@@ -14,6 +15,8 @@ export async function POST(
 
         await connectDb()
         const partnerId = (await context.params).id
+        const invalidId = requireValidObjectId(partnerId, "partnerId");
+        if (invalidId) return invalidId;
         const partner = await User.findById(partnerId)
 
         if (!partner || partner.role !== "partner") {

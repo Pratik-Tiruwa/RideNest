@@ -1,4 +1,5 @@
 import { requireAuth, requireRideParticipant } from "@/lib/apiAuth";
+import { isNonEmptyString, requireValidObjectId } from "@/lib/validation";
 import connectDb from "@/lib/db"
 import Booking from "@/models/booking.model";
 import ChatMessage from "@/models/chatMessage.model";
@@ -12,9 +13,12 @@ export async function POST(req: NextRequest) {
         await connectDb();
         const { bookingId, text } = await req.json();
 
-        if (!bookingId || !text) {
+        const invalidId = requireValidObjectId(bookingId, "bookingId");
+        if (invalidId) return invalidId;
+
+        if (!isNonEmptyString(text)) {
             return NextResponse.json(
-                { message: "bookingId and text are required" },
+                { message: "text is required" },
                 { status: 400 }
             )
         }

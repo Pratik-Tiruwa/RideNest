@@ -1,4 +1,5 @@
 import { requireAuth, requireOwnership } from "@/lib/apiAuth";
+import { requireValidObjectId } from "@/lib/validation";
 import connectDb from "@/lib/db";
 import razorpay from "@/lib/razorpay";
 import Booking from "@/models/booking.model";
@@ -11,6 +12,9 @@ export async function POST(req: NextRequest) {
 
         await connectDb();
         const { bookingId } = await req.json();
+
+        const invalidId = requireValidObjectId(bookingId, "bookingId");
+        if (invalidId) return invalidId;
 
         const booking = await Booking.findById(bookingId)
         if (!booking) {

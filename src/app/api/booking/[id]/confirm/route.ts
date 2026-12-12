@@ -1,4 +1,5 @@
 import { requireAuth, requireOwnership } from "@/lib/apiAuth";
+import { requireValidObjectId } from "@/lib/validation";
 import connectDb from "@/lib/db";
 import Booking from "@/models/booking.model";
 import { NextRequest, NextResponse } from "next/server";
@@ -14,6 +15,9 @@ export async function POST(
 
         await connectDb(); 
         const bookingId = (await context.params).id
+
+        const invalidId = requireValidObjectId(bookingId, "bookingId");
+        if (invalidId) return invalidId;
 
         const booking = await Booking.findById(bookingId)
         if(!booking) { 

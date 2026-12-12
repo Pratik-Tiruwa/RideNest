@@ -1,4 +1,5 @@
 import { requireAuth, requireOwnership } from "@/lib/apiAuth";
+import { isNonEmptyString, requireValidObjectId } from "@/lib/validation";
 import connectDb from "@/lib/db";
 import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto"
@@ -12,6 +13,20 @@ export async function POST(req: NextRequest) {
 
         await connectDb();
         const { bookingId, razorpay_payment_id, razorpay_signature, razorpay_order_id } = await req.json();
+
+        const invalidId = requireValidObjectId(bookingId, "bookingId");
+        if (invalidId) return invalidId;
+
+        if (
+            !isNonEmptyString(razorpay_payment_id) ||
+            !isNonEmptyString(razorpay_signature) ||
+            !isNonEmptyString(razorpay_order_id)
+        ) {
+            return NextResponse.json(
+                { success: false, message: "Missing payment verification details" },
+                { status: 400 }
+            )
+        }
 
         const booking = await Booking.findById(bookingId)
         if (!booking) {

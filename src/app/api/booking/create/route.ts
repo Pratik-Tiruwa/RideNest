@@ -1,4 +1,5 @@
 import { requireAuth } from "@/lib/apiAuth";
+import { requireValidObjectId } from "@/lib/validation";
 import connectDb from "@/lib/db";
 import { haversineKm } from "@/lib/geocoding";
 import Booking from "@/models/booking.model";
@@ -53,9 +54,13 @@ export async function POST(req: NextRequest) {
 
         const { driverId, vehicleId, pickUpAddress, dropAddress, pickUpLocation, dropLocation, mobileNumber } = await req.json()
 
+        const invalidDriverId = requireValidObjectId(driverId, "driverId");
+        if (invalidDriverId) return invalidDriverId;
+
+        const invalidVehicleId = requireValidObjectId(vehicleId, "vehicleId");
+        if (invalidVehicleId) return invalidVehicleId;
+
         if (
-            !driverId ||
-            !vehicleId ||
             !isValidCoordinates(pickUpLocation?.coordinates) ||
             !isValidCoordinates(dropLocation?.coordinates)
         ) {

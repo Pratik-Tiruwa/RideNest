@@ -88,7 +88,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
 
             // DB se hamesha fresh role sync kareing (Google login aur role updates dono ke liye zaroori) 
             
-            if (token.email) {
+            if (typeof token.email === "string" && token.email) {
                 await connectDb();
                 const dbUser = await User.findOne({ email: token.email });
 

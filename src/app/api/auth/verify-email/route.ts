@@ -1,4 +1,5 @@
 import connectDb from "@/lib/db";
+import { isNonEmptyString } from "@/lib/validation";
 import User from "@/models/user.model";
 
 export async function POST(req: Request) {
@@ -6,7 +7,7 @@ export async function POST(req: Request) {
         await connectDb();
         const { email, otp } = await req.json();
 
-        if (!email && !otp) {
+        if (!isNonEmptyString(email) || !isNonEmptyString(otp)) {
             return Response.json(
                 { message: "Email and otp is required" },
                 { status: 400 }

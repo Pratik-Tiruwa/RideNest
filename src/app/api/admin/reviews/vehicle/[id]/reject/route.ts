@@ -1,5 +1,6 @@
 import { auth } from "@/auth";
 import connectDb from "@/lib/db";
+import { requireValidObjectId } from "@/lib/validation";
 import User from "@/models/user.model";
 import Vehicle from "@/models/vehicle.model";
 import { NextRequest } from "next/server";
@@ -22,6 +23,8 @@ export async function POST(
 
         await connectDb()
         const vehicleId = (await context.params).id
+        const invalidId = requireValidObjectId(vehicleId, "vehicleId");
+        if (invalidId) return invalidId;
         const vehicle = await Vehicle.findById(vehicleId)
 
         if (!vehicle) {

@@ -1,4 +1,5 @@
 import { requireAuth, requireOwnership } from "@/lib/apiAuth";
+import { isNonEmptyString, requireValidObjectId } from "@/lib/validation";
 import connectDb from "@/lib/db";
 import Booking from "@/models/booking.model";
 import { NextRequest, NextResponse } from "next/server";
@@ -11,6 +12,16 @@ export async function POST(req: NextRequest) {
 
         await connectDb();
         const { bookingId, otp } = await req.json();
+
+        const invalidId = requireValidObjectId(bookingId, "bookingId");
+        if (invalidId) return invalidId;
+
+        if (!isNonEmptyString(otp)) {
+            return NextResponse.json(
+                { message: "Valid otp is required" },
+                { status: 400 }
+            )
+        }
         const booking = await Booking.findById(bookingId).populate("user")
 
         if (!booking) {

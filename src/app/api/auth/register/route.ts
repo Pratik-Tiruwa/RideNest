@@ -1,4 +1,5 @@
 import connectDb from "@/lib/db";
+import { isNonEmptyString } from "@/lib/validation";
 import { NextRequest, NextResponse } from "next/server";
 import bcrypt from "bcrypt"
 import User from '@/models/user.model'
@@ -8,6 +9,12 @@ export async function POST(req: NextRequest) {
 
     try {
         const { name, email, password } = await req.json();
+        if (!isNonEmptyString(name) || !isNonEmptyString(email) || !isNonEmptyString(password)) {
+            return NextResponse.json(
+                { message: "Name, email, and password are required" },
+                { status: 400 }
+            )
+        }
         await connectDb();
         let user = await User.findOne({ email })
 

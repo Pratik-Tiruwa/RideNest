@@ -1,4 +1,5 @@
 import { requireAuth, requireOwnership } from "@/lib/apiAuth";
+import { requireValidObjectId } from "@/lib/validation";
 import connectDb from "@/lib/db";
 import Booking from "@/models/booking.model";
 import User from "@/models/user.model";
@@ -14,12 +15,8 @@ export async function POST(req: NextRequest) {
 
         const { bookingId } = await req.json();
 
-        if (!bookingId) {
-            return NextResponse.json(
-                { message: "Booking ID is required" }, 
-                { status: 400 }
-            );
-        }
+        const invalidId = requireValidObjectId(bookingId, "bookingId");
+        if (invalidId) return invalidId;
 
         const booking = await Booking.findById(bookingId).populate("user vehicle driver");
 
