@@ -1,15 +1,20 @@
+import { requireAuth } from "@/lib/apiAuth";
 import connectDb from "@/lib/db";
 import Booking from "@/models/booking.model";
 import { NextResponse } from "next/server";
 
 export async function GET() {
     try {
+        const authResult = await requireAuth(["partner"]);
+        if (authResult.error) return authResult.error;
+
         await connectDb();
 
         const sevenDaysAgo = new Date()
         sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7)
 
         const bookings = await Booking.find({
+            driver: authResult.userId,
             paymentStatus: "paid",
             createdAt: { $gte: sevenDaysAgo },
         }).select("partnerAmount createdAt")

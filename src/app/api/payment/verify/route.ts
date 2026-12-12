@@ -1,3 +1,4 @@
+import { requireAuth, requireOwnership } from "@/lib/apiAuth";
 import connectDb from "@/lib/db";
 import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto"
@@ -6,8 +7,29 @@ import axios from "axios"
 
 export async function POST(req: NextRequest) {
     try {
+        const authResult = await requireAuth();
+        if (authResult.error) return authResult.error;
+
         await connectDb();
         const { bookingId, razorpay_payment_id, razorpay_signature, razorpay_order_id } = await req.json();
+
+        const booking = await Booking.findById(bookingId)
+        if (!booking) {
+            return NextResponse.json(
+                { success: false, message: "booking not found" },
+                { status: 404 }
+            )
+        }
+
+        const forbidden = requireOwnership(booking.user, authResult.userId);
+        if (forbidden) return forbidden;
+
+        if (booking.bookingStatus !== "awaiting_payment") {
+            return NextResponse.json(
+                { success: false, message: "Booking is not awaiting payment" },
+                { status: 400 }
+            )
+        }
 
         // generate signatrue on the server
         const generateSignature = crypto
@@ -23,13 +45,6 @@ export async function POST(req: NextRequest) {
                     message: "Payment verification failed"
                 },
                 { status: 400 }
-            )
-        }
-
-        const booking = await Booking.findById(bookingId)
-        if (!booking) {
-            return NextResponse.json(
-                { message: "booking not found" }
             )
         }
 

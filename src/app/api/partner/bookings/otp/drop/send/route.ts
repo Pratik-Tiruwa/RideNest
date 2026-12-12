@@ -1,3 +1,4 @@
+import { requireAuth, requireOwnership } from "@/lib/apiAuth";
 import connectDb from "@/lib/db";
 import { sendMail } from "@/lib/sendMail";
 import Booking from "@/models/booking.model";
@@ -6,6 +7,9 @@ import axios from "axios";
 
 export async function POST(req: NextRequest) {
     try {
+        const authResult = await requireAuth(["partner"]);
+        if (authResult.error) return authResult.error;
+
         await connectDb();
         const { bookingId } = await req.json();
         const booking = await Booking.findById(bookingId).populate("user")
@@ -13,6 +17,16 @@ export async function POST(req: NextRequest) {
         if (!booking) {
             return NextResponse.json(
                 { message: "booking not found" },
+                { status: 404 }
+            )
+        }
+
+        const forbidden = requireOwnership(booking.driver, authResult.userId);
+        if (forbidden) return forbidden;
+
+        if (booking.bookingStatus !== "started") {
+            return NextResponse.json(
+                { message: "Ride must be started before sending drop OTP" },
                 { status: 400 }
             )
         }

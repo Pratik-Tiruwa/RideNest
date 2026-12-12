@@ -1,3 +1,4 @@
+import { requireAuth, requireOwnership } from "@/lib/apiAuth";
 import connectDb from "@/lib/db";
 import Booking from "@/models/booking.model";
 import axios from "axios";
@@ -8,11 +9,24 @@ export async function GET(
     context: { params: Promise<{ id: string }> }
 ) {
     try {
+        const authResult = await requireAuth(["partner"]);
+        if (authResult.error) return authResult.error;
+
         const id = (await context.params).id
         await connectDb()
 
         const booking = await Booking.findById(id)
-        if (!booking || booking.bookingStatus !== "requested") {
+        if (!booking) {
+            return NextResponse.json(
+                { message: "booking not found" },
+                { status: 404 }
+            )
+        }
+
+        const forbidden = requireOwnership(booking.driver, authResult.userId);
+        if (forbidden) return forbidden;
+
+        if (booking.bookingStatus !== "requested") {
             return NextResponse.json(
                 { message: "invalid" },
                 { status: 400 }

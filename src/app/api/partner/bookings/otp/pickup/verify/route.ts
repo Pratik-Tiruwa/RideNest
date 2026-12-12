@@ -1,3 +1,4 @@
+import { requireAuth, requireOwnership } from "@/lib/apiAuth";
 import connectDb from "@/lib/db";
 import Booking from "@/models/booking.model";
 import { NextRequest, NextResponse } from "next/server";
@@ -5,6 +6,9 @@ import axios from "axios"
 
 export async function POST(req: NextRequest) {
     try {
+        const authResult = await requireAuth(["partner"]);
+        if (authResult.error) return authResult.error;
+
         await connectDb();
         const { bookingId, otp } = await req.json();
         const booking = await Booking.findById(bookingId).populate("user")
@@ -12,6 +16,16 @@ export async function POST(req: NextRequest) {
         if (!booking) {
             return NextResponse.json(
                 { message: "booking not found" },
+                { status: 404 }
+            )
+        }
+
+        const forbidden = requireOwnership(booking.driver, authResult.userId);
+        if (forbidden) return forbidden;
+
+        if (booking.bookingStatus !== "confirmed") {
+            return NextResponse.json(
+                { message: "Ride is not in confirmed state" },
                 { status: 400 }
             )
         }
