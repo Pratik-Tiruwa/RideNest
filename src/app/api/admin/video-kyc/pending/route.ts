@@ -18,7 +18,7 @@ export async function GET() {
             role : "partner", 
             partnerOnBoardingSteps:4,
             videoKycStatus : {$in : ["pending", "in_progress"]}
-        })
+        }).select("-password -otp -otpExpiresAt")
 
         return Response.json(
             partner, {status : 200}

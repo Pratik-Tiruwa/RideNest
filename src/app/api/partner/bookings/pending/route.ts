@@ -29,6 +29,7 @@ export async function GET(req: NextRequest) {
             driver: partner._id,
             bookingStatus: "requested"
         })
+            .select("-pickUpOtp -pickUpOtpExpires -dropOtp -dropOtpExpires")
             .populate("user", "name email image")
             .populate("vehicle")
             .sort({ createdAt: -1 })

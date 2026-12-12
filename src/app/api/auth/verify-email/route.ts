@@ -13,7 +13,7 @@ export async function POST(req: Request) {
             )
         }
 
-        let user = await User.findOne({ email })
+        let user = await User.findOne({ email }).select("+otp +otpExpiresAt")
         if (!user) {
             return Response.json(
                 { message: "User not found " },

@@ -49,7 +49,11 @@ export async function POST(req: NextRequest) {
         )
 
         return NextResponse.json(
-            user,
+            {
+                message: "OTP sent to email",
+                userId: user._id,
+                email: user.email,
+            },
             { status: 201 }
         )
     }

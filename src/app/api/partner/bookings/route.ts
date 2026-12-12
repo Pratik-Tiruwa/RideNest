@@ -19,7 +19,9 @@ export async function GET(req: NextRequest) {
 
         const driver = await User.findOne({ email: session.user.email })
 
-        const bookings = await Booking.find({ driver }).populate("user driver vehicle")
+        const bookings = await Booking.find({ driver: driver?._id })
+            .select("-pickUpOtp -pickUpOtpExpires -dropOtp -dropOtpExpires")
+            .populate("user driver vehicle")
             .sort({ createdAt: -1 })
 
         return NextResponse.json(

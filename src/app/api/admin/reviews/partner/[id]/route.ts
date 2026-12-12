@@ -23,7 +23,7 @@ export async function GET(
         await connectDb();
         const partnerId = (await context.params).id
         
-        const partner = await User.findById(partnerId) 
+        const partner = await User.findById(partnerId).select("-password -otp -otpExpiresAt") 
 
         if(!partner || partner.role !== "partner") { 
             return Response.json(

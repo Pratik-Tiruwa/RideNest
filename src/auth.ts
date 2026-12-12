@@ -29,7 +29,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
 
                 await connectDb();
 
-                const user = await User.findOne({ email })
+                const user = await User.findOne({ email }).select("+password")
                 if (!user) {
                     throw Error("user dosen't exist")
                 }

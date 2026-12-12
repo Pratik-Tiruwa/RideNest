@@ -27,6 +27,7 @@ export async function GET() {
             driver: user._id,
             bookingStatus: { $in: ["confirmed", "started"] }
         })
+            .select("-pickUpOtp -pickUpOtpExpires -dropOtp -dropOtpExpires")
             .sort({ createdAt: -1 })
             .populate("user vehicle driver")
 

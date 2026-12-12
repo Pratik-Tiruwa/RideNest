@@ -45,6 +45,7 @@ const userSchema = new mongoose.Schema<IUser>({
     },
     password: {
         type: String,
+        select: false,
     },
     role: {
         type: String,
@@ -89,9 +90,11 @@ const userSchema = new mongoose.Schema<IUser>({
     },
     otp: {
         type: String,
+        select: false,
     },
     otpExpiresAt: {
         type: Date,
+        select: false,
     }, 
     socketId :  {
         type : String
