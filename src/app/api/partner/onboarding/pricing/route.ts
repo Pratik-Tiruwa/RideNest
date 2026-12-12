@@ -4,7 +4,7 @@ import connectDb from "@/lib/db";
 import User from "@/models/user.model";
 import Vehicle from "@/models/vehicle.model";
 import { NextRequest } from "next/server";
-import axios from "axios";
+import { emitToSocket } from "@/lib/socketEmit";
 
 export async function POST(req: NextRequest) {
   try {
@@ -82,7 +82,7 @@ export async function POST(req: NextRequest) {
     await partner.save()
 
     try {
-      await axios.post(`${process.env.NEXT_PUBLIC_SOCKET_SERVER_URL}/emit-all`, {
+      await emitToSocket("/emit-all", {
         event: "admin-new-vehicle-submission",
         data: {
           vehicleId: vehicle._id,

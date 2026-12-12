@@ -2,7 +2,7 @@ import { auth } from "@/auth";
 import connectDb from "@/lib/db";
 import User from "@/models/user.model";
 import Vehicle from "@/models/vehicle.model";
-import axios from "axios";
+import { emitToSocket } from "@/lib/socketEmit";
 import { NextRequest } from "next/server";
 
 
@@ -58,7 +58,7 @@ export async function POST(req: Request) {
             }  
 
             try {
-                await axios.post(`${process.env.NEXT_PUBLIC_SOCKET_SERVER_URL}/emit-all`, { 
+                await emitToSocket("/emit-all", { 
                     event:"admin-new-document-submission", 
                     data:{
                         partnerId:user._id, 

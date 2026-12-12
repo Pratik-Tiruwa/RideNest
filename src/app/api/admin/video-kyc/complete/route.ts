@@ -1,7 +1,7 @@
 import { auth } from "@/auth";
 import connectDb from "@/lib/db";
 import User from "@/models/user.model";
-import axios from "axios";
+import { emitToSocket } from "@/lib/socketEmit";
 import { NextRequest } from "next/server";
 
 export async function POST(req: NextRequest) {
@@ -63,7 +63,7 @@ export async function POST(req: NextRequest) {
         await partner.save();
 
         try {
-            await axios.post(`${process.env.NEXT_PUBLIC_SOCKET_SERVER_URL}/emit`, {
+            await emitToSocket("/emit", {
                 event: "video-kyc-completed",
                 userId: partner._id,
                 data: {

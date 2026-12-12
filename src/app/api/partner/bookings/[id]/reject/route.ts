@@ -1,7 +1,7 @@
 import { requireAuth, requireOwnership } from "@/lib/apiAuth";
 import connectDb from "@/lib/db";
 import Booking from "@/models/booking.model";
-import axios from "axios";
+import { emitToSocket } from "@/lib/socketEmit";
 import { NextRequest, NextResponse } from "next/server";
 
 export async function GET(
@@ -36,7 +36,7 @@ export async function GET(
         booking.bookingStatus = "rejected"
         await booking.save()
 
-        await axios.post(`${process.env.NEXT_PUBLIC_SOCKET_SERVER_URL}/emit`, {
+        await emitToSocket("/emit", {
             event: "reject-booking",
             userId: booking.user,
             data: booking.bookingStatus

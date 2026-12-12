@@ -3,7 +3,7 @@ import connectDb from "@/lib/db";
 import { sendMail } from "@/lib/sendMail";
 import Booking from "@/models/booking.model";
 import { NextRequest, NextResponse } from "next/server";
-import axios from "axios";
+import { emitToSocket } from "@/lib/socketEmit";
 
 export async function POST(req: NextRequest) {
     try {
@@ -51,7 +51,7 @@ export async function POST(req: NextRequest) {
         await booking.save();
 
         try {
-            await axios.post(`${process.env.NEXT_PUBLIC_SOCKET_SERVER_URL}/emit-room`, {
+            await emitToSocket("/emit-room", {
                 room: `ride-${booking._id}`,
                 event: "ride-otp",
                 data: {

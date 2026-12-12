@@ -12,7 +12,7 @@ import { Bike, Car, ChevronRight, LogOut, Truck } from 'lucide-react'
 import { signOut } from 'next-auth/react'
 import { setUserData } from '@/redux/userSlice'
 import axios from 'axios'
-import { getSocket } from '@/lib/socket'
+import { disconnectSocket, getSocket } from '@/lib/socket'
 
 
 const Nav_items = ["Home", "Bookings", "About Us", "Contact"]
@@ -31,6 +31,7 @@ function Navbar() {
 
   const handleLogout = async () => {
     await signOut({ redirect: false })
+    disconnectSocket()
     dispatch(setUserData(null))
     setProfileOpen(false)
   }
@@ -80,6 +81,8 @@ function Navbar() {
   }, [userData?.role])
 
   useEffect(() => {
+    if (!userData?._id || userData?.role !== "partner") return;
+
     const socket = getSocket();
     socket.on("new-booking", (data) => {
       setPendingCount(prev => prev + 1)
@@ -87,7 +90,7 @@ function Navbar() {
     return () => {
       socket.off("new-booking")
     }
-  }, [])
+  }, [userData?._id, userData?.role])
 
   return (
     <>

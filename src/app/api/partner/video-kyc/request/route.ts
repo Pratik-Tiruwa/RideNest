@@ -1,7 +1,7 @@
 import { auth } from "@/auth";
 import connectDb from "@/lib/db";
 import User from "@/models/user.model";
-import axios from "axios"
+import { emitToSocket } from "@/lib/socketEmit";
 
 export async function GET() { 
     try {
@@ -36,7 +36,7 @@ export async function GET() {
       await partner.save();
 
       try {
-        await axios.post(`${process.env.NEXT_PUBLIC_SOCKET_SERVER_URL}/emit-all`, { 
+        await emitToSocket("/emit-all", { 
           event : "admin-new-kyc-request", 
           data : { 
             partnerId:partner._id, 

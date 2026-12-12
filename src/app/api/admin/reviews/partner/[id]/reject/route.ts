@@ -5,7 +5,7 @@ import PartnerDocs from "@/models/partnerDocs.model";
 import User from "@/models/user.model";
 import { connect } from "http2";
 import { NextRequest } from "next/server";
-import axios from "axios"
+import { emitToSocket } from "@/lib/socketEmit";
 
 export async function POST(
     req: NextRequest,
@@ -37,7 +37,7 @@ export async function POST(
         await partner.save()
 
         try {
-            await axios.post(`${process.env.NEXT_PUBLIC_SOCKET_SERVER_URL}/emit`, {
+            await emitToSocket("/emit", {
                 event: "partner-status-updated",
                 userId: partner._id,
                 data: {
