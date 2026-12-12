@@ -144,7 +144,7 @@ function page() {
 
                 paymentObject.open()
             } else {
-                const { data } = await axios.get(`/api/booking/${booking._id}/confirm`)
+                const { data } = await axios.post(`/api/booking/${booking._id}/confirm`)
                 setLoading(false)
                 if (data.success) {
                     setStatus("confirmed")
@@ -169,7 +169,7 @@ function page() {
 
     const handleCancelBooking = async () => {
         try {
-            const { data } = await axios.get(`/api/booking/${booking._id}/cancel`)
+            const { data } = await axios.post(`/api/booking/${booking._id}/cancel`)
             setStatus("idle")
         } catch (error) {
             console.log(error)

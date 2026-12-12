@@ -1,22 +1,17 @@
-import { auth } from "@/auth";
+import { requireAuth } from "@/lib/apiAuth";
 import connectDb from "@/lib/db";
 import User from "@/models/user.model";
 import Vehicle from "@/models/vehicle.model";
 import { NextRequest } from "next/server";
 import { emitToSocket } from "@/lib/socketEmit";
 
-export async function GET(
+export async function POST(
     req: NextRequest,
     context: { params: Promise<{ id: string }> }
 ) {
     try {
-        const session = await auth();
-        if (!session || !session.user?.email || session.user.role !== "admin") {
-            return Response.json(
-                { message: "unauthorized" },
-                { status: 400 }
-            )
-        }
+        const authResult = await requireAuth(["admin"]);
+        if (authResult.error) return authResult.error;
 
         await connectDb()
         const vehicleId = (await context.params).id
