@@ -183,19 +183,16 @@ function page() {
     }
     setLoading(true);
 
-    const displayName =
-      userData?.role == "admin"
-        ? "Admin"
-        : `${userData.name} (${userData.email})`;
     try {
-      const appId = Number(process.env.NEXT_PUBLIC_ZEGO_APP_ID);
-      const serverSecret = process.env.NEXT_PUBLIC_ZEGO_SERVER_SECRET;
-      const kitToken = ZegoUIKitPrebuilt.generateKitTokenForTest(
-        appId,
-        serverSecret!,
+      const { data } = await axios.post("/api/video-kyc/token", {
+        roomId: roomId?.toString(),
+      });
+      const kitToken = ZegoUIKitPrebuilt.generateKitTokenForProduction(
+        data.appId,
+        data.token,
         roomId?.toString()!,
-        userData?._id?.toString()!,
-        displayName,
+        data.userId,
+        data.userName,
       );
 
       setJoined(true);
@@ -226,6 +223,7 @@ function page() {
       setLoading(false);
     } catch (error) {
       console.log(error);
+      setLoading(false);
     }
   };
 
