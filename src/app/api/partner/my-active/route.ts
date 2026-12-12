@@ -1,4 +1,5 @@
 import { auth } from "@/auth";
+import { serverError } from "@/lib/apiAuth";
 import connectDb from "@/lib/db";
 import Booking from "@/models/booking.model";
 import User from "@/models/user.model";
@@ -27,6 +28,7 @@ export async function GET() {
             driver: user._id,
             bookingStatus: { $in: ["confirmed", "started"] }
         })
+            .select("-pickUpOtp -pickUpOtpExpires -dropOtp -dropOtpExpires")
             .sort({ createdAt: -1 })
             .populate("user vehicle driver")
 
@@ -35,9 +37,6 @@ export async function GET() {
             { status: 200 }
         )
     } catch (error) {
-        return NextResponse.json(
-            { message: `get active ride for partner error ${error}` },
-            { status: 500 }
-        )
+        return serverError("partner/my-active", error);
     }
 }

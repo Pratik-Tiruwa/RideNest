@@ -1,7 +1,8 @@
 import { auth } from "@/auth";
+import { serverError } from "@/lib/apiAuth";
 import connectDb from "@/lib/db";
 import User from "@/models/user.model";
-import axios from "axios"
+import { emitToSocket } from "@/lib/socketEmit";
 
 export async function GET() { 
     try {
@@ -36,7 +37,7 @@ export async function GET() {
       await partner.save();
 
       try {
-        await axios.post(`${process.env.NEXT_PUBLIC_SOCKET_SERVER_URL}/emit-all`, { 
+        await emitToSocket("/emit-all", { 
           event : "admin-new-kyc-request", 
           data : { 
             partnerId:partner._id, 
@@ -53,9 +54,6 @@ export async function GET() {
         {status : 200}
       )
     } catch (error) {
-      return Response.json(
-        { message: `KYC Request error ${error} `},
-        {status : 500}
-        )
+      return serverError("partner/video-kyc/request", error);
     }
 }

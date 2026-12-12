@@ -1,25 +1,23 @@
-import { auth } from "@/auth";
+import { requireAuth, serverError } from "@/lib/apiAuth";
+import { requireValidObjectId } from "@/lib/validation";
 import connectDb from "@/lib/db";
 import PartnerBank from "@/models/partnerBank.model";
 import PartnerDocs from "@/models/partnerDocs.model";
 import User from "@/models/user.model";
 import { NextRequest } from "next/server";
 
-export async function GET(
+export async function POST(
     req: NextRequest,
     context: { params: Promise<{ id: string }>}
 ) { 
     try {
-        const session = await auth()
-        if(!session || !session?.user?.email || session.user.role !== "admin") { 
-            return Response.json( 
-                {message : "unauthorized"}, 
-                {status : 400}
-            )
-        }
+        const authResult = await requireAuth(["admin"]);
+        if (authResult.error) return authResult.error;
 
         await connectDb(); 
         const partnerId = (await context.params).id 
+        const invalidId = requireValidObjectId(partnerId, "partnerId");
+        if (invalidId) return invalidId;
         const partner = await User.findById(partnerId)
 
         if(!partner || partner.role !== "partner") { 
@@ -62,10 +60,7 @@ export async function GET(
             {status : 200}
         )
     } catch (error) {
-         return Response.json(
-            {message : `partner approved error ${error}`}, 
-            {status : 500}
-        )
+        return serverError("admin/reviews/partner/approve", error);
     }
 } 
 

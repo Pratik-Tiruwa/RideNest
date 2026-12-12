@@ -1,5 +1,7 @@
 import { auth } from "@/auth";
+import { serverError } from "@/lib/apiAuth";
 import connectDb from "@/lib/db";
+import { requireValidObjectId } from "@/lib/validation";
 import PartnerBank from "@/models/partnerBank.model";
 import PartnerDocs from "@/models/partnerDocs.model";
 import User from "@/models/user.model";
@@ -22,8 +24,10 @@ export async function GET(
         }
         await connectDb();
         const partnerId = (await context.params).id
+        const invalidId = requireValidObjectId(partnerId, "partnerId");
+        if (invalidId) return invalidId;
         
-        const partner = await User.findById(partnerId) 
+        const partner = await User.findById(partnerId).select("-password -otp -otpExpiresAt") 
 
         if(!partner || partner.role !== "partner") { 
             return Response.json(
@@ -47,10 +51,7 @@ export async function GET(
             {status : 200}
         )
     } catch (error) {
-        return Response.json(
-                {message : `Partner Get Error ${error}`}, 
-                {status : 500}
-            )
+        return serverError("admin/reviews/partner", error);
     }
 
 } 

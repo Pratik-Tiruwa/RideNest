@@ -1,4 +1,6 @@
+import { serverError } from "@/lib/apiAuth";
 import connectDb from "@/lib/db";
+import { isNonEmptyString } from "@/lib/validation";
 import { NextRequest, NextResponse } from "next/server";
 import bcrypt from "bcrypt"
 import User from '@/models/user.model'
@@ -8,6 +10,12 @@ export async function POST(req: NextRequest) {
 
     try {
         const { name, email, password } = await req.json();
+        if (!isNonEmptyString(name) || !isNonEmptyString(email) || !isNonEmptyString(password)) {
+            return NextResponse.json(
+                { message: "Name, email, and password are required" },
+                { status: 400 }
+            )
+        }
         await connectDb();
         let user = await User.findOne({ email })
 
@@ -49,14 +57,15 @@ export async function POST(req: NextRequest) {
         )
 
         return NextResponse.json(
-            user,
+            {
+                message: "OTP sent to email",
+                userId: user._id,
+                email: user.email,
+            },
             { status: 201 }
         )
     }
     catch (error) {
-        return NextResponse.json(
-            { message: `register error ${error}` },
-            { status: 500 }
-        )
+        return serverError("auth/register", error);
     }
 }

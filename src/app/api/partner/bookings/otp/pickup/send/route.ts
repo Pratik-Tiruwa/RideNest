@@ -1,18 +1,36 @@
+import { requireAuth, requireOwnership, serverError } from "@/lib/apiAuth";
+import { requireValidObjectId } from "@/lib/validation";
 import connectDb from "@/lib/db";
 import { sendMail } from "@/lib/sendMail";
 import Booking from "@/models/booking.model";
 import { NextRequest, NextResponse } from "next/server";
-import axios from "axios";
+import { emitToSocket } from "@/lib/socketEmit";
 
 export async function POST(req: NextRequest) {
     try {
+        const authResult = await requireAuth(["partner"]);
+        if (authResult.error) return authResult.error;
+
         await connectDb();
         const { bookingId } = await req.json();
+
+        const invalidId = requireValidObjectId(bookingId, "bookingId");
+        if (invalidId) return invalidId;
         const booking = await Booking.findById(bookingId).populate("user")
 
         if (!booking) {
             return NextResponse.json(
                 { message: "booking not found" },
+                { status: 404 }
+            )
+        }
+
+        const forbidden = requireOwnership(booking.driver, authResult.userId);
+        if (forbidden) return forbidden;
+
+        if (booking.bookingStatus !== "confirmed") {
+            return NextResponse.json(
+                { message: "Ride must be confirmed before sending pickup OTP" },
                 { status: 400 }
             )
         }
@@ -37,7 +55,7 @@ export async function POST(req: NextRequest) {
         await booking.save();
 
         try {
-            await axios.post(`${process.env.NEXT_PUBLIC_SOCKET_SERVER_URL}/emit-room`, {
+            await emitToSocket("/emit-room", {
                 room: `ride-${booking._id}`,
                 event: "ride-otp",
                 data: {
@@ -74,10 +92,6 @@ export async function POST(req: NextRequest) {
             { status: 200 }
         )
     } catch (error) {
-        console.error("pickup otp error:", error);
-        return NextResponse.json(
-            { message: `pickup otp error: ${error instanceof Error ? error.message : error}` },
-            { status: 500 }
-        )
+        return serverError("partner/bookings/otp/pickup/send", error);
     }
 }

@@ -1,22 +1,41 @@
+import { requireAuth, requireOwnership, serverError } from "@/lib/apiAuth";
+import { requireValidObjectId } from "@/lib/validation";
 import connectDb from "@/lib/db";
 import Booking from "@/models/booking.model";
 import { NextRequest, NextResponse } from "next/server";
-import axios from "axios"
+import { emitToSocket } from "@/lib/socketEmit";
 
-export async function GET(
+export async function POST(
     req:NextRequest, 
     context:{params: Promise<{id:string}>}
 ){ 
     try {
+        const authResult = await requireAuth();
+        if (authResult.error) return authResult.error;
+
         await connectDb(); 
         const bookingId = (await context.params).id
+
+        const invalidId = requireValidObjectId(bookingId, "bookingId");
+        if (invalidId) return invalidId;
 
         const booking = await Booking.findById(bookingId)
         if(!booking) { 
             return NextResponse.json(
-                {success:false, message: "booking not found"}
+                {success:false, message: "booking not found"},
+                {status: 404}
             )
         } 
+
+        const forbidden = requireOwnership(booking.user, authResult.userId);
+        if (forbidden) return forbidden;
+
+        if (booking.bookingStatus !== "awaiting_payment") {
+            return NextResponse.json(
+                { success: false, message: "Booking is not awaiting payment" },
+                { status: 400 }
+            )
+        }
 
         booking.paymentStatus="cash"
         booking.bookingStatus="confirmed"
@@ -24,7 +43,7 @@ export async function GET(
         await booking.save()  
 
         try {
-            await axios.post(`${process.env.NEXT_PUBLIC_SOCKET_SERVER_URL}/emit`, { 
+            await emitToSocket("/emit", { 
                 event:"booking-updated", 
                 userId:booking.driver, 
                 data:{
@@ -42,9 +61,6 @@ export async function GET(
             {status : 200}
         )
     } catch (error) {
-        return NextResponse.json(
-            {success:false, message: `cash confirm error ${error}`}, 
-            {status : 500}
-        )
+        return serverError("booking/confirm", error, { success: false });
     }
 }

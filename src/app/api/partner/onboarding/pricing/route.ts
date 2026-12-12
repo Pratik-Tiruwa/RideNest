@@ -1,10 +1,12 @@
 import { auth } from "@/auth";
+import { serverError } from "@/lib/apiAuth";
 import uploadOnCloudinary from "@/lib/cloudinary";
 import connectDb from "@/lib/db";
 import User from "@/models/user.model";
 import Vehicle from "@/models/vehicle.model";
 import { NextRequest } from "next/server";
-import axios from "axios";
+import { emitToSocket } from "@/lib/socketEmit";
+import { validateUploadFile } from "@/lib/uploadValidation";
 
 export async function POST(req: NextRequest) {
   try {
@@ -43,9 +45,22 @@ export async function POST(req: NextRequest) {
     let updated = false;
 
     if (image && image.size > 0) {
-      const imageUrl = vehicle.imageUrl = await uploadOnCloudinary(image)
-      vehicle.imageUrl = imageUrl
-      updated = true
+      const imageValidation = await validateUploadFile(image, { allowPdf: false });
+      if ("error" in imageValidation) {
+        return Response.json(
+          { message: imageValidation.error },
+          { status: 400 }
+        );
+      }
+      const imageUrl = await uploadOnCloudinary(image);
+      if (!imageUrl) {
+        return Response.json(
+          { message: "Vehicle image upload failed" },
+          { status: 500 }
+        );
+      }
+      vehicle.imageUrl = imageUrl;
+      updated = true;
     }
 
     if (color) {
@@ -82,7 +97,7 @@ export async function POST(req: NextRequest) {
     await partner.save()
 
     try {
-      await axios.post(`${process.env.NEXT_PUBLIC_SOCKET_SERVER_URL}/emit-all`, {
+      await emitToSocket("/emit-all", {
         event: "admin-new-vehicle-submission",
         data: {
           vehicleId: vehicle._id,
@@ -99,10 +114,7 @@ export async function POST(req: NextRequest) {
     )
 
   } catch (error) {
-    return Response.json(
-      { message: `Pricing Error ${error}` },
-      { status: 500 }
-    )
+    return serverError("partner/onboarding/pricing POST", error);
   }
 }
 
@@ -139,9 +151,6 @@ export async function GET() {
       { status: 200 }
     )
   } catch (error) {
-    return Response.json(
-      { message: `Pricing GET Error ${error}` },
-      { status: 500 }
-    )
+    return serverError("partner/onboarding/pricing GET", error);
   }
 }

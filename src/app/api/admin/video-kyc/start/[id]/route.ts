@@ -1,24 +1,22 @@
-import { auth } from "@/auth";
+import { requireAuth, serverError } from "@/lib/apiAuth";
+import { requireValidObjectId } from "@/lib/validation";
 import connectDb from "@/lib/db";
 import User from "@/models/user.model";
 import { NextRequest } from "next/server";
-import axios from "axios"
+import { emitToSocket } from "@/lib/socketEmit";
 
-export async function GET(
+export async function POST(
     req: NextRequest,
     context: { params: Promise<{ id: string }> }
 ) {
     try {
-        const session = await auth();
-        if (!session || !session.user?.email || session.user?.role !== "admin") {
-            return Response.json(
-                { message: "unauthorized" },
-                { status: 400 }
-            )
-        }
+        const authResult = await requireAuth(["admin"]);
+        if (authResult.error) return authResult.error;
 
         await connectDb()
         const partnerId = (await context.params).id
+        const invalidId = requireValidObjectId(partnerId, "partnerId");
+        if (invalidId) return invalidId;
         const partner = await User.findById(partnerId)
 
         if (!partner || partner.role !== "partner") {
@@ -36,7 +34,7 @@ export async function GET(
         await partner.save()
 
         try {
-            await axios.post(`${process.env.NEXT_PUBLIC_SOCKET_SERVER_URL}/emit`, {
+            await emitToSocket("/emit", {
                 event: "video-kyc-ready",
                 userId: partner._id,
                 data: {
@@ -50,9 +48,6 @@ export async function GET(
 
         return Response.json({ roomId })
     } catch (error) {
-        return Response.json(
-            { message: `video kyc start ${error}` },
-            { status: 500 }
-        )
+        return serverError("admin/video-kyc/start", error);
     }
 } 

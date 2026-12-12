@@ -1,18 +1,36 @@
+import { requireAuth, requireOwnership, serverError } from "@/lib/apiAuth";
+import { requireValidObjectId } from "@/lib/validation";
 import connectDb from "@/lib/db";
 import Booking from "@/models/booking.model";
-import axios from "axios";
+import { emitToSocket } from "@/lib/socketEmit";
 import { NextRequest, NextResponse } from "next/server";
 
-export async function GET(
+export async function POST(
     req: NextRequest,
     context: { params: Promise<{ id: string }> }
 ) {
     try {
+        const authResult = await requireAuth(["partner"]);
+        if (authResult.error) return authResult.error;
+
         const id = (await context.params).id
+
+        const invalidId = requireValidObjectId(id, "bookingId");
+        if (invalidId) return invalidId;
         await connectDb()
 
         const booking = await Booking.findById(id)
-        if (!booking || booking.bookingStatus !== "requested") {
+        if (!booking) {
+            return NextResponse.json(
+                { message: "booking not found" },
+                { status: 404 }
+            )
+        }
+
+        const forbidden = requireOwnership(booking.driver, authResult.userId);
+        if (forbidden) return forbidden;
+
+        if (booking.bookingStatus !== "requested") {
             return NextResponse.json(
                 { message: "invalid" },
                 { status: 400 }
@@ -22,7 +40,7 @@ export async function GET(
         booking.bookingStatus = "rejected"
         await booking.save()
 
-        await axios.post(`${process.env.NEXT_PUBLIC_SOCKET_SERVER_URL}/emit`, {
+        await emitToSocket("/emit", {
             event: "reject-booking",
             userId: booking.user,
             data: booking.bookingStatus
@@ -33,9 +51,6 @@ export async function GET(
             { status: 200 }
         )
     } catch (error) {
-        return NextResponse.json(
-            { message: `reject booking error ${error}` },
-            { status: 500 }
-        )
+        return serverError("partner/bookings/reject", error);
     }
 }

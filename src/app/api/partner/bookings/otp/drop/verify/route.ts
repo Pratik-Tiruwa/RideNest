@@ -1,17 +1,42 @@
+import { requireAuth, requireOwnership } from "@/lib/apiAuth";
+import { isNonEmptyString, requireValidObjectId } from "@/lib/validation";
 import connectDb from "@/lib/db";
 import Booking from "@/models/booking.model";
 import { NextRequest, NextResponse } from "next/server";
-import axios from "axios"
+import { emitToSocket } from "@/lib/socketEmit";
 
 export async function POST(req: NextRequest) {
     try {
+        const authResult = await requireAuth(["partner"]);
+        if (authResult.error) return authResult.error;
+
         await connectDb();
         const { bookingId, otp } = await req.json();
+
+        const invalidId = requireValidObjectId(bookingId, "bookingId");
+        if (invalidId) return invalidId;
+
+        if (!isNonEmptyString(otp)) {
+            return NextResponse.json(
+                { message: "Valid otp is required" },
+                { status: 400 }
+            )
+        }
         const booking = await Booking.findById(bookingId).populate("user")
 
         if (!booking) {
             return NextResponse.json(
                 { message: "booking not found" },
+                { status: 404 }
+            )
+        }
+
+        const forbidden = requireOwnership(booking.driver, authResult.userId);
+        if (forbidden) return forbidden;
+
+        if (booking.bookingStatus !== "started") {
+            return NextResponse.json(
+                { message: "Ride is not in started state" },
                 { status: 400 }
             )
         }
@@ -54,7 +79,7 @@ export async function POST(req: NextRequest) {
         await booking.save();
 
         try {
-            await axios.post(`${process.env.NEXT_PUBLIC_SOCKET_SERVER_URL}/emit-room`, { 
+            await emitToSocket("/emit-room", { 
                 room: `ride-${booking._id}`, 
                 event:"ride-status-update", 
                 data: {bookingStatus:"completed"}

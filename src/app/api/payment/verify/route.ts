@@ -1,13 +1,50 @@
+import { requireAuth, requireOwnership, serverError } from "@/lib/apiAuth";
+import { isNonEmptyString, requireValidObjectId } from "@/lib/validation";
 import connectDb from "@/lib/db";
 import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto"
 import Booking from "@/models/booking.model";
-import axios from "axios"
+import { emitToSocket } from "@/lib/socketEmit";
 
 export async function POST(req: NextRequest) {
     try {
+        const authResult = await requireAuth();
+        if (authResult.error) return authResult.error;
+
         await connectDb();
         const { bookingId, razorpay_payment_id, razorpay_signature, razorpay_order_id } = await req.json();
+
+        const invalidId = requireValidObjectId(bookingId, "bookingId");
+        if (invalidId) return invalidId;
+
+        if (
+            !isNonEmptyString(razorpay_payment_id) ||
+            !isNonEmptyString(razorpay_signature) ||
+            !isNonEmptyString(razorpay_order_id)
+        ) {
+            return NextResponse.json(
+                { success: false, message: "Missing payment verification details" },
+                { status: 400 }
+            )
+        }
+
+        const booking = await Booking.findById(bookingId)
+        if (!booking) {
+            return NextResponse.json(
+                { success: false, message: "booking not found" },
+                { status: 404 }
+            )
+        }
+
+        const forbidden = requireOwnership(booking.user, authResult.userId);
+        if (forbidden) return forbidden;
+
+        if (booking.bookingStatus !== "awaiting_payment") {
+            return NextResponse.json(
+                { success: false, message: "Booking is not awaiting payment" },
+                { status: 400 }
+            )
+        }
 
         // generate signatrue on the server
         const generateSignature = crypto
@@ -26,13 +63,6 @@ export async function POST(req: NextRequest) {
             )
         }
 
-        const booking = await Booking.findById(bookingId)
-        if (!booking) {
-            return NextResponse.json(
-                { message: "booking not found" }
-            )
-        }
-
         const adminCommission = booking.fare * 0.10
         const partnerAmount = booking.fare - adminCommission
 
@@ -45,7 +75,7 @@ export async function POST(req: NextRequest) {
         await booking.save() 
 
         try {
-            await axios.post(`${process.env.NEXT_PUBLIC_SOCKET_SERVER_URL}/emit`, { 
+            await emitToSocket("/emit", { 
                 event:"booking-updated", 
                 userId:booking.driver, 
                 data: {
@@ -62,9 +92,6 @@ export async function POST(req: NextRequest) {
             { success: true, adminCommission, partnerAmount }
         )
     } catch (error) {
-        return NextResponse.json(
-            { success: false, message: `verify payment error ${error}` },
-            { status: 500 }
-        )
+        return serverError("payment/verify", error, { success: false });
     }
 }

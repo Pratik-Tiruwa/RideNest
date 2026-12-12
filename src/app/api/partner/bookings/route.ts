@@ -1,4 +1,5 @@
 import { auth } from "@/auth";
+import { serverError } from "@/lib/apiAuth";
 import connectDb from "@/lib/db";
 import Booking from "@/models/booking.model";
 import User from "@/models/user.model";
@@ -28,8 +29,10 @@ export async function GET(req: NextRequest) {
             )
         }
 
-        const bookings = await Booking.find({ driver : driver._id }).populate("user", "name email mobileNumber")
-        .populate("vehicle", "type vehicleModel number")
+        const bookings = await Booking.find({ driver : driver._id })
+            .select("-pickUpOtp -pickUpOtpExpires -dropOtp -dropOtpExpires")
+            .populate("user", "name email mobileNumber")
+            .populate("vehicle", "type vehicleModel number")
             .sort({ createdAt: -1 })
             .lean();
 
@@ -38,9 +41,6 @@ export async function GET(req: NextRequest) {
             { status: 200 }
         )
     } catch (error) {
-        return NextResponse.json(
-            { message: `get bookings for partner error ${error}` },
-            { status: 500 }
-        )
+        return serverError("partner/bookings", error);
     }
 }

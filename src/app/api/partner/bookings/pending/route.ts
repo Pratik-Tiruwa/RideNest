@@ -1,4 +1,5 @@
 import { auth } from "@/auth";
+import { serverError } from "@/lib/apiAuth";
 import connectDb from "@/lib/db";
 import Booking from "@/models/booking.model";
 import User from "@/models/user.model";
@@ -29,6 +30,7 @@ export async function GET(req: NextRequest) {
             driver: partner._id,
             bookingStatus: "requested"
         })
+            .select("-pickUpOtp -pickUpOtpExpires -dropOtp -dropOtpExpires")
             .populate("user", "name email image")
             .populate("vehicle")
             .sort({ createdAt: -1 })
@@ -38,9 +40,6 @@ export async function GET(req: NextRequest) {
             { status: 200 }
         )
     } catch (error) {
-        return NextResponse.json(
-            { message: `fetch pending requests error ${error}` },
-            { status: 500 }
-        )
+        return serverError("partner/bookings/pending", error);
     }
 }

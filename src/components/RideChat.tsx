@@ -108,6 +108,7 @@ function RideChat({ currentRole, bookingId, userName, driverName }: any) {
     setShowAI(true)
     try {
       const { data } = await axios.post("/api/chat/ai-suggestions", {
+        bookingId,
         role: currentRole,
         lastMessage
       })

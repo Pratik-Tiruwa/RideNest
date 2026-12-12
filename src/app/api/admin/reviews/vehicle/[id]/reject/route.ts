@@ -1,9 +1,11 @@
 import { auth } from "@/auth";
+import { serverError } from "@/lib/apiAuth";
 import connectDb from "@/lib/db";
+import { requireValidObjectId } from "@/lib/validation";
 import User from "@/models/user.model";
 import Vehicle from "@/models/vehicle.model";
 import { NextRequest } from "next/server";
-import axios from "axios"
+import { emitToSocket } from "@/lib/socketEmit";
 
 export async function POST(
     req: NextRequest,
@@ -22,6 +24,8 @@ export async function POST(
 
         await connectDb()
         const vehicleId = (await context.params).id
+        const invalidId = requireValidObjectId(vehicleId, "vehicleId");
+        if (invalidId) return invalidId;
         const vehicle = await Vehicle.findById(vehicleId)
 
         if (!vehicle) {
@@ -36,7 +40,7 @@ export async function POST(
         await vehicle.save()
 
         try {
-            await axios.post(`${process.env.NEXT_PUBLIC_SOCKET_SERVER_URL}/emit`, {
+            await emitToSocket("/emit", {
                 event: "vehicle-status-updated",
                 userId: vehicle.owner,
                 data: {
@@ -54,9 +58,6 @@ export async function POST(
             { status: 200 }
         )
     } catch (error) {
-        return Response.json(
-            { message: `vehicle reject error ${error}` },
-            { status: 500 }
-        )
+        return serverError("admin/reviews/vehicle/reject", error);
     }
 }

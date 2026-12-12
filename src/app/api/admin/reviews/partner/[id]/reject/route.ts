@@ -1,11 +1,13 @@
 import { auth } from "@/auth";
+import { serverError } from "@/lib/apiAuth";
 import connectDb from "@/lib/db";
+import { requireValidObjectId } from "@/lib/validation";
 import PartnerBank from "@/models/partnerBank.model";
 import PartnerDocs from "@/models/partnerDocs.model";
 import User from "@/models/user.model";
 import { connect } from "http2";
 import { NextRequest } from "next/server";
-import axios from "axios"
+import { emitToSocket } from "@/lib/socketEmit";
 
 export async function POST(
     req: NextRequest,
@@ -23,6 +25,8 @@ export async function POST(
         await connectDb();
         const { rejectionReason } = await req.json()
         const partnerId = (await context.params).id
+        const invalidId = requireValidObjectId(partnerId, "partnerId");
+        if (invalidId) return invalidId;
         const partner = await User.findById(partnerId)
 
         if (!partner || partner.role !== "partner") {
@@ -37,7 +41,7 @@ export async function POST(
         await partner.save()
 
         try {
-            await axios.post(`${process.env.NEXT_PUBLIC_SOCKET_SERVER_URL}/emit`, {
+            await emitToSocket("/emit", {
                 event: "partner-status-updated",
                 userId: partner._id,
                 data: {
@@ -54,10 +58,7 @@ export async function POST(
             { status: 200 }
         )
     } catch (error) {
-        return Response.json(
-            { message: `partner rejected error ${error}` },
-            { status: 500 }
-        )
+        return serverError("admin/reviews/partner/reject", error);
     }
 }
 

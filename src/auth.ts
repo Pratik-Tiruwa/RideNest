@@ -21,21 +21,29 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
                 },
             },
             async authorize(credentials, request) {
-                if (!credentials.email || !credentials.password) {
+                if (
+                    typeof credentials?.email !== "string" ||
+                    typeof credentials?.password !== "string" ||
+                    !credentials.email ||
+                    !credentials.password
+                ) {
                     throw Error("Missing Credentials")
                 }
                 const email = credentials.email;
-                const password = credentials.password as string
+                const password = credentials.password;
 
                 await connectDb();
 
-                const user = await User.findOne({ email })
-                if (!user) {
-                    throw Error("user dosen't exist")
+                const user = await User.findOne({ email }).select("+password")
+                if (!user || !user.password) {
+                    throw Error("Invalid credentials")
+                }
+                if (!user.isEmailVerified) {
+                    throw Error("Please verify your email first")
                 }
                 const isMatch = await bcrypt.compare(password, user.password)
                 if (!isMatch) {
-                    throw Error("incorrect password");
+                    throw Error("Invalid credentials");
                 }
                 return {
                     id: user._id,
@@ -76,15 +84,14 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
                     token.id = user.id,
                     token.email = user.email,
                     token.role = user.role
-                token.roleSynedcAt = Date.now();
+                token.roleSyncedAt = Date.now();
             }
 
             const SYNC_INTERVAL_MS = 5 * 60 * 1000;
             const shouldSync = trigger === "update" || !token.role || !token.roleSyncedAt || Date.now() - (token.roleSyncedAt as number) > SYNC_INTERVAL_MS;
 
             // DB se hamesha fresh role sync kareing (Google login aur role updates dono ke liye zaroori) 
-
-            if (token.email && shouldSync) {
+            if (typeof token.email === "string" && token.email && shouldSync) {
                 await connectDb();
                 const dbUser = await User.findOne({ email: token.email })
                     .select("_id role")

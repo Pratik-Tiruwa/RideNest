@@ -1,10 +1,12 @@
 import { auth } from "@/auth";
+import { serverError } from "@/lib/apiAuth";
 import uploadOnCloudinary from "@/lib/cloudinary";
 import connectDb from "@/lib/db";
 import PartnerDocs from "@/models/partnerDocs.model";
 import User from "@/models/user.model";
 import { NextRequest } from "next/server";
-import axios from "axios"
+import { emitToSocket } from "@/lib/socketEmit";
+import { validateUploadFile } from "@/lib/uploadValidation";
 
 export async function POST(req: NextRequest) {
 
@@ -35,9 +37,26 @@ export async function POST(req: NextRequest) {
             )
         }
 
-        const aadharBuffer = Buffer.from(await aadhar.arrayBuffer());
-        const licenseBuffer = Buffer.from(await license.arrayBuffer());
-        const rcBuffer = Buffer.from(await rc.arrayBuffer());
+        const [aadharCheck, licenseCheck, rcCheck] = await Promise.all([
+            validateUploadFile(aadhar, { allowPdf: true }),
+            validateUploadFile(license, { allowPdf: true }),
+            validateUploadFile(rc, { allowPdf: true }),
+        ]);
+
+        const validationError =
+            ("error" in aadharCheck && aadharCheck.error) ||
+            ("error" in licenseCheck && licenseCheck.error) ||
+            ("error" in rcCheck && rcCheck.error);
+        if (validationError) {
+            return Response.json(
+                { message: validationError },
+                { status: 400 }
+            )
+        }
+
+        const aadharBuffer = (aadharCheck as { buffer: Buffer }).buffer;
+        const licenseBuffer = (licenseCheck as { buffer: Buffer }).buffer;
+        const rcBuffer = (rcCheck as { buffer: Buffer }).buffer;
 
         if (
             aadharBuffer.equals(licenseBuffer) ||
@@ -87,7 +106,7 @@ export async function POST(req: NextRequest) {
         await user.save();
 
         try {
-            await axios.post(`${process.env.NEXT_PUBLIC_SOCKET_SERVER_URL}/emit-all`, {
+            await emitToSocket("/emit-all", {
                 event: "admin-new-document-submission",
                 data: {
                     partnerId: user._id,
@@ -104,9 +123,6 @@ export async function POST(req: NextRequest) {
         )
 
     } catch (error) {
-        return Response.json(
-            { message: `partner docs error ${error}` },
-            { status: 500 }
-        )
+        return serverError("partner/onboarding/documents", error);
     }
 }

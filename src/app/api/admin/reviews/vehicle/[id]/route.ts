@@ -1,5 +1,7 @@
 import { auth } from "@/auth";
+import { serverError } from "@/lib/apiAuth";
 import connectDb from "@/lib/db";
+import { requireValidObjectId } from "@/lib/validation";
 import Vehicle from "@/models/vehicle.model";
 import { NextRequest } from "next/server";
 
@@ -17,6 +19,8 @@ export async function GET(
         }
         await connectDb(); 
         const vehicleId = (await context.params).id
+        const invalidId = requireValidObjectId(vehicleId, "vehicleId");
+        if (invalidId) return invalidId;
         const vehicle = await Vehicle.findById(vehicleId).populate("owner")
 
         if(!vehicle) { 
@@ -31,9 +35,6 @@ export async function GET(
             {status : 200}
         )
     } catch (error) {
-        return Response.json(
-            {message : `vehicle review get error ${error}`}, 
-            {status : 500}
-        )
+        return serverError("admin/reviews/vehicle", error);
     }
 }

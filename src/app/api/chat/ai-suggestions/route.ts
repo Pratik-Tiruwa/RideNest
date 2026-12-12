@@ -1,5 +1,7 @@
+import { requireAuth, requireRideParticipant, serverError } from "@/lib/apiAuth";
+import { requireValidObjectId } from "@/lib/validation";
 import connectDb from "@/lib/db"
-import ChatMessage from "@/models/chatMessage.model";
+import Booking from "@/models/booking.model";
 import axios from "axios";
 import { NextRequest, NextResponse } from "next/server"
 
@@ -7,9 +9,26 @@ const geminiUrl = process.env.GEMINI_API_URL!
 
 export async function POST(req: NextRequest) {
     try {
+        const authResult = await requireAuth();
+        if (authResult.error) return authResult.error;
+
         await connectDb();
 
-        const { lastMessage, role } = await req.json()
+        const { bookingId, lastMessage, role } = await req.json()
+
+        const invalidId = requireValidObjectId(bookingId, "bookingId");
+        if (invalidId) return invalidId;
+
+        const booking = await Booking.findById(bookingId).select("user driver");
+        if (!booking) {
+            return NextResponse.json(
+                { message: "Booking not found" },
+                { status: 404 }
+            )
+        }
+
+        const forbidden = requireRideParticipant(booking, authResult.userId);
+        if (forbidden) return forbidden;
 
         const prompt = `You are an AI reply suggestion system for a vehicle booking chat app. 
         
@@ -68,10 +87,6 @@ export async function POST(req: NextRequest) {
         )
 
     } catch (error: any) {
-        return NextResponse.json(
-            { message: `get ai suggestions error ${error.response?.data?.error?.message || error.message}` },
-            { status: 500 }
-        )
-
+        return serverError("chat/ai-suggestions", error);
     }
 }

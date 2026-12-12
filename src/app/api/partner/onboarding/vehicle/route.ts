@@ -1,8 +1,9 @@
 import { auth } from "@/auth";
+import { serverError } from "@/lib/apiAuth";
 import connectDb from "@/lib/db";
 import User from "@/models/user.model";
 import Vehicle from "@/models/vehicle.model";
-import axios from "axios";
+import { emitToSocket } from "@/lib/socketEmit";
 import { NextRequest } from "next/server";
 
 
@@ -58,7 +59,7 @@ export async function POST(req: Request) {
             }  
 
             try {
-                await axios.post(`${process.env.NEXT_PUBLIC_SOCKET_SERVER_URL}/emit-all`, { 
+                await emitToSocket("/emit-all", { 
                     event:"admin-new-document-submission", 
                     data:{
                         partnerId:user._id, 
@@ -99,9 +100,7 @@ export async function POST(req: Request) {
         return Response.json(vehicle, { status: 201 })
 
     } catch (error) {
-        return Response.json({ message: `vehicle error ${error}` },
-            { status: 500 }
-        )
+        return serverError("partner/onboarding/vehicle POST", error);
     }
 }
 
@@ -130,8 +129,6 @@ export async function GET(req: NextRequest) {
             return Response.json(null, { status: 200 })
         }
     } catch (error) {
-        return Response.json({ message: `get vehicle error ${error}` },
-            { status: 500 }
-        )
+        return serverError("partner/onboarding/vehicle GET", error);
     }
 }
