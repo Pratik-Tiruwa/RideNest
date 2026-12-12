@@ -5,6 +5,7 @@ import PartnerDocs from "@/models/partnerDocs.model";
 import User from "@/models/user.model";
 import { NextRequest } from "next/server";
 import { emitToSocket } from "@/lib/socketEmit";
+import { validateUploadFile } from "@/lib/uploadValidation";
 
 export async function POST(req: NextRequest) {
 
@@ -35,9 +36,26 @@ export async function POST(req: NextRequest) {
             )
         }
 
-        const aadharBuffer = Buffer.from(await aadhar.arrayBuffer());
-        const licenseBuffer = Buffer.from(await license.arrayBuffer());
-        const rcBuffer = Buffer.from(await rc.arrayBuffer());
+        const [aadharCheck, licenseCheck, rcCheck] = await Promise.all([
+            validateUploadFile(aadhar, { allowPdf: true }),
+            validateUploadFile(license, { allowPdf: true }),
+            validateUploadFile(rc, { allowPdf: true }),
+        ]);
+
+        const validationError =
+            ("error" in aadharCheck && aadharCheck.error) ||
+            ("error" in licenseCheck && licenseCheck.error) ||
+            ("error" in rcCheck && rcCheck.error);
+        if (validationError) {
+            return Response.json(
+                { message: validationError },
+                { status: 400 }
+            )
+        }
+
+        const aadharBuffer = (aadharCheck as { buffer: Buffer }).buffer;
+        const licenseBuffer = (licenseCheck as { buffer: Buffer }).buffer;
+        const rcBuffer = (rcCheck as { buffer: Buffer }).buffer;
 
         if (
             aadharBuffer.equals(licenseBuffer) ||

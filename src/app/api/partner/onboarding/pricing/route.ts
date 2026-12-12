@@ -5,6 +5,7 @@ import User from "@/models/user.model";
 import Vehicle from "@/models/vehicle.model";
 import { NextRequest } from "next/server";
 import { emitToSocket } from "@/lib/socketEmit";
+import { validateUploadFile } from "@/lib/uploadValidation";
 
 export async function POST(req: NextRequest) {
   try {
@@ -43,9 +44,22 @@ export async function POST(req: NextRequest) {
     let updated = false;
 
     if (image && image.size > 0) {
-      const imageUrl = vehicle.imageUrl = await uploadOnCloudinary(image)
-      vehicle.imageUrl = imageUrl
-      updated = true
+      const imageValidation = await validateUploadFile(image, { allowPdf: false });
+      if ("error" in imageValidation) {
+        return Response.json(
+          { message: imageValidation.error },
+          { status: 400 }
+        );
+      }
+      const imageUrl = await uploadOnCloudinary(image);
+      if (!imageUrl) {
+        return Response.json(
+          { message: "Vehicle image upload failed" },
+          { status: 500 }
+        );
+      }
+      vehicle.imageUrl = imageUrl;
+      updated = true;
     }
 
     if (color) {
