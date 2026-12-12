@@ -1,4 +1,4 @@
-import { requireAuth, requireOwnership } from "@/lib/apiAuth";
+import { requireAuth, requireOwnership, serverError } from "@/lib/apiAuth";
 import { requireValidObjectId } from "@/lib/validation";
 import connectDb from "@/lib/db";
 import razorpay from "@/lib/razorpay";
@@ -51,9 +51,6 @@ export async function POST(req: NextRequest) {
             { status: 200 }
         )
     } catch (error) {
-        return NextResponse.json(
-            { message: `payment create error ${error}` },
-            { status: 500 }
-        )
+        return serverError("payment/create", error);
     }
 }

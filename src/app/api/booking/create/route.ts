@@ -1,4 +1,4 @@
-import { requireAuth } from "@/lib/apiAuth";
+import { requireAuth, serverError } from "@/lib/apiAuth";
 import { requireValidObjectId } from "@/lib/validation";
 import connectDb from "@/lib/db";
 import { haversineKm } from "@/lib/geocoding";
@@ -148,9 +148,6 @@ export async function POST(req: NextRequest) {
         )
 
     } catch (error) {
-        return NextResponse.json(
-            { message: `create booking error ${error}` },
-            { status: 500 }
-        )
+        return serverError("booking/create", error);
     }
 }

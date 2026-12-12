@@ -74,3 +74,19 @@ export function requireRideParticipant(
   }
   return null;
 }
+
+/**
+ * Logs an unexpected server error and returns a generic HTTP 500 response
+ * without leaking internal stack or database details.
+ */
+export function serverError(
+  context: string,
+  error: unknown,
+  extra?: Record<string, unknown>
+): NextResponse {
+  console.error(`${context}:`, error);
+  return NextResponse.json(
+    { ...extra, message: "Something went wrong" },
+    { status: 500 }
+  );
+}

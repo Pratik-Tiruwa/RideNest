@@ -1,4 +1,5 @@
 import { auth } from "@/auth";
+import { serverError } from "@/lib/apiAuth";
 import connectDb from "@/lib/db";
 import { requireValidObjectId } from "@/lib/validation";
 import PartnerBank from "@/models/partnerBank.model";
@@ -57,10 +58,7 @@ export async function POST(
             { status: 200 }
         )
     } catch (error) {
-        return Response.json(
-            { message: `partner rejected error ${error}` },
-            { status: 500 }
-        )
+        return serverError("admin/reviews/partner/reject", error);
     }
 }
 

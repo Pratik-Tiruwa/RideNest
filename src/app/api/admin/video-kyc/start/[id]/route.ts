@@ -1,4 +1,4 @@
-import { requireAuth } from "@/lib/apiAuth";
+import { requireAuth, serverError } from "@/lib/apiAuth";
 import { requireValidObjectId } from "@/lib/validation";
 import connectDb from "@/lib/db";
 import User from "@/models/user.model";
@@ -48,9 +48,6 @@ export async function POST(
 
         return Response.json({ roomId })
     } catch (error) {
-        return Response.json(
-            { message: `video kyc start ${error}` },
-            { status: 500 }
-        )
+        return serverError("admin/video-kyc/start", error);
     }
 } 

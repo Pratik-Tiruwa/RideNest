@@ -1,3 +1,4 @@
+import { serverError } from "@/lib/apiAuth";
 import connectDb from "@/lib/db";
 import { isNonEmptyString } from "@/lib/validation";
 import User from "@/models/user.model";
@@ -54,9 +55,6 @@ export async function POST(req: Request) {
             {status : 200}
         )
     } catch (error) {
-         return Response.json(
-            {message : `Verify email error ${error}`}, 
-            {status : 500}
-        )
+        return serverError("auth/verify-email", error);
     }
 }

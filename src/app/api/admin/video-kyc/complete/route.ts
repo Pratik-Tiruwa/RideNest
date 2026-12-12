@@ -1,4 +1,5 @@
 import { auth } from "@/auth";
+import { serverError } from "@/lib/apiAuth";
 import connectDb from "@/lib/db";
 import User from "@/models/user.model";
 import { emitToSocket } from "@/lib/socketEmit";
@@ -81,9 +82,6 @@ export async function POST(req: NextRequest) {
             { status: 200 }
         )
     } catch (error) {
-        return Response.json(
-            { message: `Kyc Complete Error ${error}` },
-            { status: 500 }
-        )
+        return serverError("admin/video-kyc/complete", error);
     }
 }

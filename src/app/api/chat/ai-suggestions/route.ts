@@ -1,4 +1,4 @@
-import { requireAuth, requireRideParticipant } from "@/lib/apiAuth";
+import { requireAuth, requireRideParticipant, serverError } from "@/lib/apiAuth";
 import { requireValidObjectId } from "@/lib/validation";
 import connectDb from "@/lib/db"
 import Booking from "@/models/booking.model";
@@ -87,10 +87,6 @@ export async function POST(req: NextRequest) {
         )
 
     } catch (error: any) {
-        return NextResponse.json(
-            { message: `get ai suggestions error ${error.response?.data?.error?.message || error.message}` },
-            { status: 500 }
-        )
-
+        return serverError("chat/ai-suggestions", error);
     }
 }

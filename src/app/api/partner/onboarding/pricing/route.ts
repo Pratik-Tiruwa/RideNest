@@ -1,4 +1,5 @@
 import { auth } from "@/auth";
+import { serverError } from "@/lib/apiAuth";
 import uploadOnCloudinary from "@/lib/cloudinary";
 import connectDb from "@/lib/db";
 import User from "@/models/user.model";
@@ -113,10 +114,7 @@ export async function POST(req: NextRequest) {
     )
 
   } catch (error) {
-    return Response.json(
-      { message: `Pricing Error ${error}` },
-      { status: 500 }
-    )
+    return serverError("partner/onboarding/pricing POST", error);
   }
 }
 
@@ -153,9 +151,6 @@ export async function GET() {
       { status: 200 }
     )
   } catch (error) {
-    return Response.json(
-      { message: `Pricing GET Error ${error}` },
-      { status: 500 }
-    )
+    return serverError("partner/onboarding/pricing GET", error);
   }
 }

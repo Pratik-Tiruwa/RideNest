@@ -1,4 +1,5 @@
 import { auth } from "@/auth";
+import { serverError } from "@/lib/apiAuth";
 import connectDb from "@/lib/db";
 import Booking from "@/models/booking.model";
 import User from "@/models/user.model";
@@ -32,9 +33,6 @@ export async function GET(req: NextRequest) {
             { booking }
         )
     } catch (error) {
-        return NextResponse.json(
-            { message: `get active booking erro ${error}` },
-            { status: 500 }
-        )
+        return serverError("booking/active", error);
     }
 }

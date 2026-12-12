@@ -1,4 +1,5 @@
 import { auth } from "@/auth";
+import { serverError } from "@/lib/apiAuth";
 import connectDb from "@/lib/db"
 import User from "@/models/user.model";
 
@@ -27,10 +28,6 @@ export async function GET(req: Request) {
         )
 
     } catch (error) {
-        console.log(error)
-        return Response.json(
-            {message : `get me errro ${error}`}, 
-            {status : 500}
-        )
+        return serverError("user/me", error);
     }
 }

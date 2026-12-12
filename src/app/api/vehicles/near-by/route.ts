@@ -1,3 +1,4 @@
+import { serverError } from "@/lib/apiAuth";
 import connectDb from "@/lib/db";
 import User from "@/models/user.model";
 import Vehicle from "@/models/vehicle.model";
@@ -52,9 +53,6 @@ export async function POST(req: NextRequest) {
         )
 
     } catch (error) {
-        return NextResponse.json(
-            { message: `near-by vehicles error ${error}` },
-            { status: 500 }
-        )
+        return serverError("vehicles/near-by", error);
     }
 }

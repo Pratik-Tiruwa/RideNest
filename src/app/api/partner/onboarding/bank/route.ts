@@ -1,4 +1,5 @@
 import { auth } from "@/auth";
+import { serverError } from "@/lib/apiAuth";
 import connectDb from "@/lib/db";
 import PartnerBank from "@/models/partnerBank.model";
 import User from "@/models/user.model";
@@ -67,10 +68,7 @@ export async function POST(req: NextRequest) {
         )
 
     } catch (error) {
-        return Response.json(
-            { message: `partner bank error ${error}` },
-            { status: 500 }
-        )
+        return serverError("partner/onboarding/bank POST", error);
     }
 }
 
@@ -104,9 +102,6 @@ export async function GET(req: NextRequest) {
             return Response.json(null, { status: 200 }) 
         }
     } catch (error) {
-        return Response.json(
-            { message: `get partner bank error ${error}` },
-            { status: 500 }
-        )
+        return serverError("partner/onboarding/bank GET", error);
     }
 }

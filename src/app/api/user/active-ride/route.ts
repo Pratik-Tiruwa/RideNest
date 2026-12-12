@@ -1,4 +1,4 @@
-import { requireAuth, requireOwnership } from "@/lib/apiAuth";
+import { requireAuth, requireOwnership, serverError } from "@/lib/apiAuth";
 import { requireValidObjectId } from "@/lib/validation";
 import connectDb from "@/lib/db";
 import Booking from "@/models/booking.model";
@@ -35,9 +35,6 @@ export async function POST(req: NextRequest) {
             { status: 200 }
         );
     } catch (error) {
-        return NextResponse.json(
-            { message: `active ride for user error ${error}` }, 
-            { status: 500 }
-        );
+        return serverError("user/active-ride", error);
     }
 }

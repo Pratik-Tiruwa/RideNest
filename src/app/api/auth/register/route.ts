@@ -1,3 +1,4 @@
+import { serverError } from "@/lib/apiAuth";
 import connectDb from "@/lib/db";
 import { isNonEmptyString } from "@/lib/validation";
 import { NextRequest, NextResponse } from "next/server";
@@ -65,9 +66,6 @@ export async function POST(req: NextRequest) {
         )
     }
     catch (error) {
-        return NextResponse.json(
-            { message: `register error ${error}` },
-            { status: 500 }
-        )
+        return serverError("auth/register", error);
     }
 }

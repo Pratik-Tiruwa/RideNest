@@ -1,4 +1,4 @@
-import { requireAuth, requireOwnership } from "@/lib/apiAuth";
+import { requireAuth, requireOwnership, serverError } from "@/lib/apiAuth";
 import { isNonEmptyString, requireValidObjectId } from "@/lib/validation";
 import connectDb from "@/lib/db";
 import { NextRequest, NextResponse } from "next/server";
@@ -92,9 +92,6 @@ export async function POST(req: NextRequest) {
             { success: true, adminCommission, partnerAmount }
         )
     } catch (error) {
-        return NextResponse.json(
-            { success: false, message: `verify payment error ${error}` },
-            { status: 500 }
-        )
+        return serverError("payment/verify", error, { success: false });
     }
 }

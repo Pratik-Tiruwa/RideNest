@@ -1,4 +1,5 @@
 import { auth } from "@/auth";
+import { serverError } from "@/lib/apiAuth";
 import uploadOnCloudinary from "@/lib/cloudinary";
 import connectDb from "@/lib/db";
 import PartnerDocs from "@/models/partnerDocs.model";
@@ -122,9 +123,6 @@ export async function POST(req: NextRequest) {
         )
 
     } catch (error) {
-        return Response.json(
-            { message: `partner docs error ${error}` },
-            { status: 500 }
-        )
+        return serverError("partner/onboarding/documents", error);
     }
 }

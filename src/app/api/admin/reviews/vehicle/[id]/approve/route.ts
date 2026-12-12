@@ -1,4 +1,4 @@
-import { requireAuth } from "@/lib/apiAuth";
+import { requireAuth, serverError } from "@/lib/apiAuth";
 import { requireValidObjectId } from "@/lib/validation";
 import connectDb from "@/lib/db";
 import User from "@/models/user.model";
@@ -60,9 +60,6 @@ export async function POST(
             { status: 200 }
         )
     } catch (error) {
-        return Response.json(
-            { message: `vehicle approve error ${error}` },
-            { status: 500 }
-        )
+        return serverError("admin/reviews/vehicle/approve", error);
     }
 }

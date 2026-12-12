@@ -1,4 +1,4 @@
-import { requireAuth, requireRideParticipant } from "@/lib/apiAuth";
+import { requireAuth, requireRideParticipant, serverError } from "@/lib/apiAuth";
 import { isNonEmptyString, requireValidObjectId } from "@/lib/validation";
 import connectDb from "@/lib/db"
 import Booking from "@/models/booking.model";
@@ -46,10 +46,6 @@ export async function POST(req: NextRequest) {
         )
 
     } catch (error) {
-        return NextResponse.json(
-            { message: `Failed to send message ${error}` },
-            { status: 500 }
-        )
-
+        return serverError("chat/sender", error);
     }
 }

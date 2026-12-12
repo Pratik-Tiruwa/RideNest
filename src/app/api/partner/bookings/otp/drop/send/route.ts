@@ -1,4 +1,4 @@
-import { requireAuth, requireOwnership } from "@/lib/apiAuth";
+import { requireAuth, requireOwnership, serverError } from "@/lib/apiAuth";
 import { requireValidObjectId } from "@/lib/validation";
 import connectDb from "@/lib/db";
 import { sendMail } from "@/lib/sendMail";
@@ -92,10 +92,6 @@ export async function POST(req: NextRequest) {
             { status: 200 }
         )
     } catch (error) {
-        console.error("drop otp error:", error);
-        return NextResponse.json(
-            { message: `drop otp error: ${error instanceof Error ? error.message : error}` },
-            { status: 500 }
-        )
+        return serverError("partner/bookings/otp/drop/send", error);
     }
 }
