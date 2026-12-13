@@ -5,9 +5,13 @@ import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto"
 import Booking from "@/models/booking.model";
 import { emitToSocket } from "@/lib/socketEmit";
+import { applyRateLimit } from "@/lib/rateLimit";
 
 export async function POST(req: NextRequest) {
-    try {
+    try { 
+        const rateLimitRes = await applyRateLimit(req, "strict");
+        if(rateLimitRes) return rateLimitRes;
+
         const authResult = await requireAuth();
         if (authResult.error) return authResult.error;
 

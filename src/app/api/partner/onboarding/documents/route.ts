@@ -7,15 +7,22 @@ import User from "@/models/user.model";
 import { NextRequest } from "next/server";
 import { emitToSocket } from "@/lib/socketEmit";
 import { validateUploadFile } from "@/lib/uploadValidation";
+import { applyRateLimit } from "@/lib/rateLimit";
 
 export async function POST(req: NextRequest) {
 
     try {
-        await connectDb();
+
+
         const session = await auth();
         if (!session || !session.user?.email) {
             return Response.json({ message: "unauthorized" }, { status: 400 })
         }
+
+        const rateLimitRes = await applyRateLimit(req, "strict", session?.user.email);
+        if (rateLimitRes) return rateLimitRes
+
+        await connectDb();
 
         const user = await User.findOne({ email: session.user.email })
         if (!user) {

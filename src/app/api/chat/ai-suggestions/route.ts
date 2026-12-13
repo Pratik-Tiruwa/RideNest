@@ -4,11 +4,15 @@ import connectDb from "@/lib/db"
 import Booking from "@/models/booking.model";
 import axios from "axios";
 import { NextRequest, NextResponse } from "next/server"
+import { applyRateLimit } from "@/lib/rateLimit";
 
 const geminiUrl = process.env.GEMINI_API_URL!
 
 export async function POST(req: NextRequest) {
     try {
+        const rateLimitRes = await applyRateLimit(req, "strict");
+        if (rateLimitRes) return rateLimitRes;
+
         const authResult = await requireAuth();
         if (authResult.error) return authResult.error;
 

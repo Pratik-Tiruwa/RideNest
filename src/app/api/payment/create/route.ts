@@ -4,9 +4,13 @@ import connectDb from "@/lib/db";
 import razorpay from "@/lib/razorpay";
 import Booking from "@/models/booking.model";
 import { NextRequest, NextResponse } from "next/server";
+import { applyRateLimit } from "@/lib/rateLimit";
 
 export async function POST(req: NextRequest) {
     try {
+        const rateLimitRes = await applyRateLimit(req, "strict");
+        if (rateLimitRes) return rateLimitRes;
+
         const authResult = await requireAuth();
         if (authResult.error) return authResult.error;
 
