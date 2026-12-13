@@ -35,9 +35,9 @@ export async function POST(req: NextRequest) {
     }
 
     const trimmedRoomId = roomId.trim();
-    const isAdmin = authResult.role === "admin";
+    const isAdmin = user.role === "admin";
     const isAssignedPartner =
-      authResult.role === "partner" && user.videoKycRoomId === trimmedRoomId;
+      user.role === "partner" && user.videoKycRoomId === trimmedRoomId;
 
     if (!isAdmin && !isAssignedPartner) {
       return NextResponse.json({ message: "Forbidden" }, { status: 403 });

@@ -27,10 +27,12 @@ function page() {
   const [joined, setJoined] = useState(false);
   const previewRef = useRef<HTMLVideoElement>(null);
   const [stream, setStream] = useState<MediaStream | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
   const [isCameraOn, setIsCameraOn] = useState<boolean>(true);
   const [isMicOn, setIsMicOn] = useState<boolean>(true);
   const { roomId } = useParams();
   const [loading, setLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [reason, setReason] = useState("");
   const [aLoading, setALoading] = useState(false);
   const [rLoading, setRLoading] = useState(false);
@@ -57,6 +59,7 @@ function page() {
           return;
         }
 
+        streamRef.current = localstream;
         setStream(localstream);
 
         if (previewRef.current) {
@@ -91,8 +94,9 @@ function page() {
           zpRef.current = null;
         }
 
-        if (stream) {
-          stream.getTracks().forEach((track) => track.stop());
+        if (streamRef.current) {
+          streamRef.current.getTracks().forEach((track) => track.stop());
+          streamRef.current = null;
           setStream(null);
         }
 
@@ -111,7 +115,7 @@ function page() {
     return () => {
       socket.off("video-kyc-completed", handleKycCompleted);
     }
-  }, [userData?._id, userData?.role, dispatch, router, stream])
+  }, [userData?._id, userData?.role, dispatch, router])
 
   useEffect(() => {
     return () => {
@@ -178,9 +182,14 @@ function page() {
   };
 
   const startCall = async () => {
-    if (!containerRef.current || !userData?._id) {
+    if (!containerRef.current) {
       return null;
     }
+    if (!userData?._id) {
+      setErrorMsg("Loading your profile, please wait a moment and try again.");
+      return null;
+    }
+    setErrorMsg(null);
     setLoading(true);
 
     try {
@@ -195,12 +204,13 @@ function page() {
         data.userName,
       );
 
-      setJoined(true);
-
-      if (stream) {
-        stream.getTracks().forEach((track) => track.stop());
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach((track) => track.stop());
+        streamRef.current = null;
         setStream(null);
       }
+
+      setJoined(true);
 
       const zp = ZegoUIKitPrebuilt.create(kitToken);
 
@@ -219,10 +229,14 @@ function page() {
           router.push("/");
         },
       });
-      setJoined(true);
       setLoading(false);
-    } catch (error) {
-      console.log(error);
+    } catch (error: any) {
+      console.error("Video KYC join error:", error);
+      setJoined(false);
+      setErrorMsg(
+        error?.response?.data?.message ||
+          "Unable to join video call. Please refresh and try again."
+      );
       setLoading(false);
     }
   };
@@ -324,12 +338,22 @@ function page() {
                   </button>
                 </div>
 
+                {errorMsg && (
+                  <p className="text-sm text-red-400 bg-red-500/10 border border-red-500/30 rounded-xl px-4 py-3">
+                    {errorMsg}
+                  </p>
+                )}
+
                 <button
                   onClick={startCall}
-                  className="w-full bg-white text-black py-4 rounded-xl font-semibold"
-                  disabled={loading}
+                  className="w-full bg-white text-black py-4 rounded-xl font-semibold disabled:opacity-60"
+                  disabled={loading || !userData?._id}
                 >
-                  {loading ? "Connecting..." : "Join Secure Call"}
+                  {loading
+                    ? "Connecting..."
+                    : !userData?._id
+                    ? "Loading profile..."
+                    : "Join Secure Call"}
                 </button>
               </div>
             </div>
