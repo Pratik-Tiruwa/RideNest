@@ -1,512 +1,466 @@
-# 🚗 RideNest - Smart Vehicle Rental, Partner Onboarding & Real-Time Ride Booking Platform
+# RideNest
 
-[![Next.js](https://img.shields.io/badge/Next.js-16.3-black?style=for-the-badge&logo=next.js)](https://nextjs.org/)
-[![React](https://img.shields.io/badge/React-19-blue?style=for-the-badge&logo=react)](https://react.dev/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5-blue?style=for-the-badge&logo=typescript)](https://www.typescriptlang.org/)
-[![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-v4-38B2AC?style=for-the-badge&logo=tailwind-css)](https://tailwindcss.com/)
-[![MongoDB](https://img.shields.io/badge/MongoDB-Mongoose-47A248?style=for-the-badge&logo=mongodb)](https://www.mongodb.com/)
-[![NextAuth](https://img.shields.io/badge/NextAuth.js-v5_Beta-purple?style=for-the-badge&logo=auth0)](https://authjs.dev/)
-[![Socket.IO](https://img.shields.io/badge/Socket.io-v4-010101?style=for-the-badge&logo=socket.io)](https://socket.io/)
-[![Leaflet](https://img.shields.io/badge/Leaflet-1.9-199900?style=for-the-badge&logo=leaflet)](https://leafletjs.com/)
-[![Razorpay](https://img.shields.io/badge/Razorpay-Payment-0C2340?style=for-the-badge&logo=razorpay)](https://razorpay.com/)
-[![Google Gemini AI](https://img.shields.io/badge/Google_Gemini-AI_Suggestions-8E75B2?style=for-the-badge&logo=googlegemini)](https://ai.google.dev/)
-[![Recharts](https://img.shields.io/badge/Recharts-Data_Viz-22B5BF?style=for-the-badge)](https://recharts.org/)
-[![Cloudinary](https://img.shields.io/badge/Cloudinary-Media-3448C5?style=for-the-badge&logo=cloudinary)](https://cloudinary.com/)
-[![ZegoCloud](https://img.shields.io/badge/ZegoCloud-Video_KYC-0055FF?style=for-the-badge)](https://www.zegocloud.com/)
+RideNest is a multi-vendor vehicle booking platform built with Next.js, TypeScript, MongoDB, and a separate Socket.IO service. It connects customers looking for a ride with approved vehicle partners, while giving administrators tools to review partner applications, verify vehicles, and monitor platform activity.
 
-**RideNest** is a full-stack, enterprise-grade vehicle rental ecosystem, partner management, and real-time ride-booking platform. It bridges customers, vehicle partners, and platform administrators through:
-- **Real-Time Geolocation Ride Booking & Live Navigation** with Leaflet, OpenStreetMap, and Socket.IO.
-- **Dual OTP Verification Security Flow** (Pickup OTP & Drop OTP) to safeguard passengers and authenticate trip completion.
-- **In-Ride Real-Time Chat with Google Gemini AI Smart Reply Suggestions** supporting multilingual conversational context (English, Hindi, and Hinglish).
-- **Flexible Payments & Instant Reconciliation** supporting Razorpay online payment gateway and Cash rides with automatic commission splits.
-- **Interactive 7-Day Earnings Visualizations (Recharts)** for both platform Administrators and Partners.
-- **End-to-End Multi-Step Partner Onboarding** featuring document upload duplicate detection, live 1-on-1 Video KYC verification, vehicle pricing configuration, and administrative review suites.
-- **Dedicated Real-Time Socket Microservice (`ridenest-socketServer`)** for high-frequency GPS tracking and bi-directional room-based event dispatch.
+The application covers the main ride lifecycle: vehicle discovery, fare calculation, booking requests, partner acceptance, payment, live ride updates, and trip completion. It also includes partner onboarding, document review, video KYC, and basic earnings analytics.
+
+> **Project status:** Active development. This repository contains the main Next.js application. Real-time socket functionality runs in a separate repository: [ridenest-socketServer](https://github.com/Pratik-Tiruwa/ridenest-socketServer).
 
 ---
 
-## 🌟 Complete Implemented Features
+## Contents
 
-### 🔐 1. Authentication & Role-Based Authorization
-- **NextAuth.js v5 (Beta)**: Credentials authentication and Google OAuth integration.
-- **Email OTP Verification**: 6-digit email OTP generation and dispatch via **Nodemailer** for user registration and verification.
-- **Dynamic JWT Role Synchronization**: Real-time JWT session callback synchronizes updated database roles (`user`, `partner`, `admin`) to eliminate stale tokens.
-- **Role-Based Dynamic Layout**:
-  - `user` ➔ **Public Home & Ride Search** (Hero, vehicle sliders, rental catalog, booking flow, ride tracking).
-  - `partner` ➔ **Partner Onboarding Stepper, Partner Dashboard & Active Ride Management**.
-  - `admin` ➔ **Admin Metrics Dashboard, Partner/Vehicle Review Queues & 7-Day Commission Analytics**.
+- [Product overview](#product-overview)
+- [Core workflows](#core-workflows)
+- [Architecture](#architecture)
+- [Technology stack](#technology-stack)
+- [Repository structure](#repository-structure)
+- [Getting started](#getting-started)
+- [Environment variables](#environment-variables)
+- [Available scripts](#available-scripts)
+- [API overview](#api-overview)
+- [Data model overview](#data-model-overview)
+- [Engineering notes and limitations](#engineering-notes-and-limitations)
+- [Future work](#future-work)
 
----
+## Product overview
 
-### 🗺️ 2. Geolocation Discovery & Nearby Vehicle Search
-- **Interactive Search Map (`/user/search`, `SearchMap.tsx`)**:
-  - Interactive OpenStreetMap integration powered by `react-leaflet` and `leaflet`.
-  - Auto-location detection with HTML5 Geolocation API.
-  - Pickup and drop-off location selection with dynamic marker placement and reverse-geocoding via Nominatim/OSRM (`geocoding.ts`).
-  - Road routing preview polyline with automated route distance (km) and estimated travel time (ETA).
-- **MongoDB Geospatial Indexing (`2dsphere`)**:
-  - `POST /api/vehicles/near-by` searches for active, online, and approved partners within a **10 km radius** using `$near` and `$geometry: Point`.
-  - Filters by selected vehicle category (`bike`, `car`, `loading`, `truck`, `auto`).
-- **Real-Time Driver Location Streaming (`GeoUpdater.tsx`)**:
-  - Continuously monitors device coordinates with `navigator.geolocation.watchPosition` (high accuracy, 5000ms maximum age).
-  - Streams real-time GPS coordinates directly to the Socket server via `update-location` events.
-- **Dynamic Vehicle Catalog Card (`VehicleCard.tsx`)**:
-  - Visual display of vehicle photo, model, color, pricing rates (base fare + per km), driver rating, and calculated route distance.
-  - One-click trigger navigating directly into the booking checkout flow.
+RideNest has three application roles:
 
----
+| Role | Responsibilities |
+| --- | --- |
+| Customer | Find nearby vehicles, estimate a fare, create bookings, make payments, track rides, and chat with the assigned partner. |
+| Partner | Complete onboarding, submit identity and vehicle documents, configure vehicle pricing, manage ride requests, and view earnings. |
+| Administrator | Review partner documents, manage video KYC, approve or reject vehicle submissions, and view platform metrics and commission summaries. |
 
-### 💳 3. Ride Booking, Fare Estimation & Checkout Lifecycle
-- **Trip Estimation & Configuration (`/user/book`)**:
-  - Formulates real-time pricing using the partner's verified rates:
-    $$\text{Total Fare} = \text{Base Fare} + (\text{Distance in KM} \times \text{Price Per KM}) + \text{Waiting Charge}$$
-  - Captures pickup address, destination address, and contact information.
-- **Payment Selection & Gateway Integration (`/user/checkout`)**:
-  - **Online Payment via Razorpay**:
-    - Creates secure Razorpay order (`POST /api/payment/create`) via official Razorpay Node SDK.
-    - Launches client-side Razorpay checkout modal with branding and order details.
-    - Cryptographic signature validation (`POST /api/payment/verify`) using HMAC-SHA256 to guarantee transaction integrity before confirming the booking.
-  - **Cash on Delivery**:
-    - Instant booking confirmation with `paymentStatus = "cash"` for pay-after-ride convenience.
-- **Booking State Machine (`IBooking`)**:
-  - Complete lifecycle management: `idle` ➔ `requested` ➔ `awaiting_payment` ➔ `confirmed` ➔ `started` ➔ `completed` (or `cancelled` / `rejected`).
-- **Customer Booking History (`/user/bookings`, `GET /api/user/bookings`)**:
-  - Comprehensive dashboard displaying past and active bookings.
-  - Status badges, fare details, route addresses, vehicle specifications, and a direct link to the live tracking page.
+### Core workflows
 
----
+#### 1. Account registration and authentication
 
-### 🚖 4. Partner Ride Dispatch & Active Ride Cockpit
-- **Pending Requests Feed (`/partner/pending-requests`)**:
-  - Partners receive real-time incoming booking requests with pickup/drop locations and calculated fares (`GET /api/partner/bookings/pending-requests`).
-  - **Accept / Reject Handlers**:
-    - `POST /api/partner/bookings/[id]/accept`: Claims the ride and sets booking status to `confirmed`.
-    - `POST /api/partner/bookings/[id]/reject`: Rejects the ride and frees it for other nearby drivers.
-- **Partner Active Ride View (`/partner/active-ride`)**:
-  - Real-time ride monitoring dashboard for drivers (`GET /api/partner/my-active`).
-  - Turn-by-turn route navigation to pickup and destination.
-  - Direct call passenger trigger and live in-ride chat drawer.
-- **Mobile-Responsive Expandable Drawer (`PanelContent.tsx`)**:
-  - Framer Motion spring-animated bottom sheet drawer designed specifically for mobile drivers.
-  - Allows seamless one-tap switching between full-screen map navigation, trip information, passenger details, and OTP verification modals.
+- Email and password authentication using NextAuth.js Credentials.
+- Password hashing with bcrypt.
+- Email verification using a one-time password sent through the configured email provider.
+- Google OAuth sign-in.
+- Role-aware application experiences for customers, partners, and administrators.
 
----
+#### 2. Vehicle discovery and fare estimation
 
-### 📍 5. Live Ride Tracking & Dynamic Route Navigation
-- **Dynamic Rider Tracking (`/user/ride/[id]`)**:
-  - Real-time ride status monitoring for passengers (`GET /api/booking/active`, `GET /api/booking/[id]`).
-- **Interactive Live Tracking Map (`LiveRideMap.tsx`)**:
-  - Built with `react-leaflet` and Leaflet custom `DivIcon` styling.
-  - **Custom Markers**:
-    - Stylized dark-themed pills for `PICKUP` and `DROP` locations.
-    - Smooth animated car marker reflecting driver position updates.
-  - **Real-Time GPS Synchronization**:
-    - Listens to `driver-location` events streamed over WebSockets from the driver's device.
-    - Calculates distance-to-pickup, ETA-to-pickup, distance-to-destination, and ETA-to-drop in real time.
-    - Robust coordinate sanitization and fallback checks to prevent Leaflet null runtime crashes.
+- Search for approved, active vehicles from online partners.
+- Nearby partner lookup using MongoDB geospatial queries with a 10 km search radius.
+- Map-based pickup and drop-off selection using Leaflet and OpenStreetMap.
+- Place search and reverse geocoding using Photon and Nominatim, with fallback providers.
+- Route distance calculation through OSRM, with Haversine distance as a fallback.
+- Fare estimation based on the vehicle's base fare and per-kilometre rate.
 
----
+The current fare calculation is:
 
-### 🛡️ 6. Dual OTP Security Verification Workflow
-To protect passengers from fraudulent pickups and ensure verifiable trip completion, a dual-layer OTP protocol is enforced:
-1. **Pickup OTP Verification**:
-   - `POST /api/partner/bookings/otp/pickup/send`: Generates a secure 6-digit OTP dispatched to the rider's email via Nodemailer.
-   - `POST /api/partner/bookings/otp/pickup/verify`: Driver enters the passenger's OTP upon arrival. Once validated, the ride status transitions to `started`.
-2. **Drop OTP & Trip Completion**:
-   - `POST /api/partner/bookings/otp/drop/send`: Generates a 6-digit drop OTP emailed to the customer upon reaching the drop-off location.
-   - `POST /api/partner/bookings/otp/drop/verify`: Driver inputs the drop OTP to finalize the trip:
-     - Automatically verifies code validity and expiration.
-     - **Automated Commission Split**: Calculates 10% platform commission (`adminCommission = fare * 0.10`) and 90% driver payout (`partnerAmount = fare - adminCommission`).
-     - Updates `paymentStatus = "paid"` and marks `bookingStatus = "completed"`.
+`fare = baseFare + (distanceInKm × pricePerKM)`
+
+The vehicle model also stores a waiting-charge value for pricing configuration.
+
+#### 3. Booking and payment lifecycle
+
+- Customers can create a booking against an approved partner and vehicle.
+- Partners can accept or reject incoming booking requests.
+- Customers can confirm a booking with cash or proceed through Razorpay Checkout.
+- Booking status is tracked through states such as `requested`, `awaiting_payment`, `confirmed`, `started`, `completed`, `cancelled`, and `rejected`.
+- Pickup and drop OTP workflows are used during the ride lifecycle.
+- Commission and partner amount are calculated when the payment or trip completion flow updates the booking.
+
+#### 4. Live ride updates and communication
+
+- A dedicated Socket.IO service handles persistent client connections and real-time event delivery.
+- Authenticated clients obtain a short-lived socket token from the Next.js backend.
+- Ride participants can join booking-specific rooms.
+- Driver location updates are broadcast to the relevant ride room.
+- Customers and partners can exchange in-ride chat messages.
+- Chat messages are stored in MongoDB.
+- Gemini API integration generates short reply suggestions based on the latest chat message.
+
+#### 5. Partner onboarding and verification
+
+Partner onboarding is split into multiple steps:
+
+1. Vehicle registration.
+2. Identity and vehicle document submission (Aadhaar, driving licence, and vehicle RC).
+3. Bank and payout information.
+4. Partner document review by an administrator.
+5. One-to-one video KYC using ZegoCloud.
+6. Vehicle image and pricing configuration.
+7. Vehicle pricing review.
+8. Partner activation after the required approvals.
+
+Uploaded documents and vehicle images are stored through Cloudinary. Administrators can approve or reject submissions and provide a reason for rejection.
+
+#### 6. Admin and partner dashboards
+
+- Admin dashboard with partner status metrics.
+- Partner and vehicle review queues.
+- Video KYC initiation and review workflow.
+- Seven-day platform commission and partner earnings summaries.
+- Recharts-based earnings visualizations.
 
 ---
 
-### 💬 7. In-Ride Real-Time Chat & Google Gemini AI Quick Replies
-- **Real-Time Messaging (`RideChat.tsx`, `ChatMessage` model)**:
-  - Isolated bi-directional chat rooms tied to the active booking (`ride-${bookingId}`).
-  - Instant message broadcasting via Socket.IO (`chat-message`).
-  - Persistent message history in MongoDB (`/api/chat/get-all`, `/api/chat/sender`).
-  - Smooth auto-scrolling with `messagesEndRef` on incoming messages.
-- **Google Gemini AI Quick Response Suggestions (`/api/chat/ai-suggestions`)**:
-  - Integrated with Google's **Gemini AI API** (`gemini-2.5-flash` / Gemini REST endpoint).
-  - Contextually analyzes recent chat messages and the sender's active role (`USER` vs `DRIVER`).
-  - **Multilingual & Script Intelligence**:
-    - Detects and mirrors the exact language, tone, and script of the conversation.
-    - Provides authentic responses in **Hinglish / Roman Hindi** (e.g., *"Bas 5 minute me pahunch raha hu"*, *"Thoda traffic hai, 5 min lagenge"*), **Hindi** (Devanagari), or **English**.
-  - One-tap quick response chips for fast, hands-free communication during transit.
+## Architecture
+
+The project is split into two independently maintained repositories:
+
+- **Main application:** Next.js UI, server-side API routes, authentication, booking workflows, payment integration, and MongoDB access.
+- **Socket service:** Express and Socket.IO service for authenticated real-time connections, location updates, ride rooms, chat events, and server-triggered event delivery.
+
+```mermaid
+flowchart TD
+    Customer[Customer Browser]
+    Partner[Partner Browser]
+    Admin[Admin Browser]
+
+    subgraph Main["RideNest Next.js Application"]
+        UI[App Router UI]
+        API[Route Handlers]
+        Auth[NextAuth Authentication]
+        Business[Booking and Onboarding Logic]
+    end
+
+    DB[(MongoDB)]
+    Razorpay[Razorpay]
+    Cloudinary[Cloudinary]
+    Email[Email Provider]
+    Gemini[Gemini API]
+    Zego[ZegoCloud]
+
+    subgraph Realtime["RideNest Socket Service"]
+        Socket[Socket.IO Server]
+        HTTP[Internal HTTP Event API]
+    end
+
+    Customer --> UI
+    Partner --> UI
+    Admin --> UI
+    UI --> API
+    API --> Auth
+    API --> Business
+    Business <--> DB
+    API --> Razorpay
+    API --> Cloudinary
+    API --> Email
+    API --> Gemini
+    API --> Zego
+    UI <-->|Socket.IO| Socket
+    API -->|Authenticated internal events| HTTP
+    HTTP --> Socket
+    Socket <--> DB
+```
+
+The Next.js backend owns the main application workflows and data operations. The socket service is responsible for real-time communication; it does not replace the booking APIs or act as the source of truth for booking state.
 
 ---
 
-### 🏁 8. Ride Completed Screen (`CompletedScreen.tsx`)
-- Beautiful celebratory completion screen rendered on both passenger (`/user/ride/[id]`) and partner (`/partner/active-ride`) views.
-- Animated emerald checkmark with Framer Motion spring physics.
-- Displays detailed trip breakdown: Final fare collected, payment badge (`Paid`, `Cash`, `Pending`), and passenger/driver summary.
-- One-click "Back to Home" navigation button.
+## Technology stack
+
+| Area | Technologies |
+| --- | --- |
+| Web framework | Next.js 16 (App Router) |
+| UI | React 19 |
+| Language | TypeScript |
+| Styling | Tailwind CSS 4 |
+| Authentication | NextAuth.js v5, Credentials, Google OAuth |
+| Database | MongoDB |
+| ODM | Mongoose |
+| Client state | Redux Toolkit, React Redux |
+| Maps | Leaflet, React Leaflet, OpenStreetMap |
+| Geocoding and routing | Photon, Nominatim, OSRM, BigDataCloud fallback |
+| Real-time communication | Socket.IO |
+| Payments | Razorpay |
+| File storage | Cloudinary |
+| Email | Nodemailer |
+| AI integration | Google Gemini API |
+| Video KYC | ZegoCloud UIKit |
+| Charts | Recharts |
+| Rate limiting | Upstash Redis and Ratelimit |
+| Animation | Motion |
+
+The Socket.IO service uses Node.js, Express, Socket.IO, Mongoose, Helmet, CORS, and optional Upstash-based HTTP rate limiting.
 
 ---
 
-### 📈 9. 7-Day Revenue Analytics & Data Visualization (Recharts)
-- Integrated **Recharts** for interactive business intelligence and earnings tracking:
-- **Admin Earnings Suite (`AdminEarning.tsx`, `GET /api/admin/earning`)**:
-  - Aggregates daily platform commission (`adminCommission`) over the rolling past 7 days.
-  - Interactive `BarChart` with rounded bars, custom axes, Cartesian grids, and responsive containers.
-  - Dynamic bar highlighting: Visually differentiates today's bar and the week's best-performing revenue day.
-  - Metric summary cards with Framer Motion staggered entrance:
-    - **Weekly Total Revenue** with positive/negative trend indicators.
-    - **Best Day** revenue and date badge.
-    - **Daily Average** commission.
-    - **Today's Earning** with day-over-day percentage delta calculations.
-- **Partner Earnings Suite (`PartnerEarning.tsx`, `GET /api/partner/earning`)**:
-  - Aggregates daily driver net payouts (`partnerAmount`) over the last 7 days.
-  - Embedded directly inside `PartnerDashboard.tsx`.
-  - Provides partners with transparent insights into their daily performance, peak earning days, and daily payout averages.
+## Repository structure
 
----
-
-### ⚡ 10. Dedicated Real-Time Socket Microservice (`ridenest-socketServer`)
-- Standalone Node.js + Express + Socket.IO microservice running alongside the Next.js application.
-- **Real-Time Event Architecture**:
-  - `identity`: Binds authenticated user IDs to socket sessions and toggles user state (`isOnline: true`).
-  - `update-location`: High-frequency driver GPS coordinate ingestion updating MongoDB `Point` coordinates.
-  - `join-ride`: Subscribes clients to room-isolated ride channels (`ride-${bookingId}`).
-  - `driver-location-update`: Relays real-time vehicle coordinates to tracking passengers with sub-second latency.
-  - `chat-message`: Broadcasts in-ride messages between riders and drivers.
-  - `POST /emit`: Server-side push notification endpoint for dispatching events directly to target user socket connections.
-  - `disconnect`: Automatically clears socket IDs and sets `isOnline: false`.
-
----
-
-### 📋 11. Multi-Step Partner Onboarding Lifecycle
-An interactive 8-stage onboarding stepper with dynamic progress tracking and state-dependent access control:
-1. **Vehicle Registration (`/partner/onboarding/vehicle`)**:
-   - Vehicle type selector (Bike, Scooty, Car, Luxury), model, and registration number.
-   - Regex validation and uppercase number formatting.
-   - Automatic prefetching and prefilling of existing vehicles with update support.
-2. **Document Upload & Verification (`/partner/onboarding/documents`)**:
-   - Upload fields for **Aadhaar Card**, **Driving License**, and **Vehicle RC**.
-   - **Binary Buffer & Metadata Duplicate Detection**: Prevents duplicate file uploads on both client-side and server-side.
-   - Direct integration with **Cloudinary** buffer upload utility.
-   - Status badges and submission gating until all files are selected.
-3. **Bank & Payout Setup (`/partner/onboarding/bank`)**:
-   - Account holder name, account number, IFSC code, mobile number, and UPI ID.
-   - Instant client-side validation and server-side persistence.
-   - Automatic prefetching and prefilling for returning partners.
-   - Immediate automatic redirect (`router.push('/')`) to dashboard upon step submission across all onboarding forms (Vehicle, Documents, Bank).
-4. **Partner Dashboard & Review Status (`PartnerDashboard.tsx`)**:
-   - **Interactive Stepper Dashboard**: Animated progress bar and step indicators powered by **Framer Motion**.
-   - **Documents Under Review (`StatusCard.tsx`)**: Renders dynamically on Step 4 when `partnerStatus === "pending"`, alerting the partner that the admin is reviewing documents.
-   - **Rejection & Resubmission (`RejectionCard.tsx`)**: Renders dynamically on Step 4 when `partnerStatus === "rejected"`, displaying the admin's exact rejection reason with an interactive *"Review and Update"* action button to edit and resubmit.
-5. **Live Video KYC Verification (`/video-kyc/[roomId]`)**:
-   - 1-on-1 real-time video verification powered by `@zegocloud/zego-uikit-prebuilt`.
-   - **Live Admin Room Initiation**: Admin triggers video call from review dashboard (`/api/admin/video-kyc/start/[id]`).
-   - **Partner Dashboard Call Alert**: Shows dynamic *"Admin Started Video KYC"* card with a direct *"Join Call"* action button.
-   - **Re-request & Rejection Handling**: Partners can re-request video KYC upon rejection with room cleanup (`/api/partner/video-kyc/request`).
-   - **Verification Completion**: Admin marks KYC as complete (`/api/admin/video-kyc/complete`), updating `videoKycStatus = "approved"` and advancing partner step to 5.
-6. **Vehicle Pricing Model & Image Upload (`PricingModel.tsx`)**:
-   - Triggered on Step 6 once partner document review and video KYC are both approved.
-   - **Fare & Color Configuration**: Interactive animated modal to configure **Base Fare**, **Price Per KM**, **Waiting Charge**, and **Vehicle Color**.
-   - **Vehicle Image Upload**: Direct Cloudinary upload with real-time local file preview (`URL.createObjectURL`).
-   - **Prefill on Edit**: Automatically fetches and populates saved pricing, color, and image for quick updates (`GET /api/partner/onboarding/pricing`).
-7. **Pricing Review & Resubmission (`PartnerDashboard.tsx`)**:
-   - **Pricing Under Review (`StatusCard.tsx`)**: Displayed on Step 7 when `vehicleData.status === "pending"`.
-   - **Pricing Rejection & Resubmission (`RejectionCard.tsx`)**: Renders when `vehicleData.status === "rejected"` with the admin's rejection reason and an *"Edit & Resubmit"* action button.
-8. **Live Account Activation (`PartnerDashboard.tsx`)**:
-   - **"🚀 You're Live" Completion Banner**: Celebratory card displayed on Step 8 when vehicle status is approved, with a direct *"Go to Bookings"* call-to-action button.
-
----
-
-### 🔍 12. Admin Management, Partner & Vehicle Review Suites
-- **Live Statistics API & KPI Cards (`/api/admin/dashboard`, `Kpi.tsx`)**:
-  - Live metric cards with spring physics (`motion/react`) tracking Total Partners, Approved, Pending, and Rejected counts.
-- **Review Queue Management (`ContentList.tsx` & `TabButton.tsx`)**:
-  - Responsive review tabs with animated count badges for **Partner Documents**, **Video KYC**, and **Vehicle Pricing** queues.
-- **Admin Partner Document Review (`/admin/reviews/partner/[id]`)**:
-  - Interactive document previews (`DocPreview.tsx`) for Aadhaar, Driving License, and RC (Image & PDF support).
-  - Vehicle and bank profile cards with approval & rejection confirmation modals.
-  - Endpoints: `GET /api/admin/reviews/partner/[id]`, `POST .../approve`, `POST .../reject`.
-- **Admin Vehicle & Pricing Review (`/admin/reviews/vehicle/[id]`)**:
-  - Glassmorphic header, uncropped image preview, vehicle specifications, and formatted Indian Rupee pricing cards.
-  - Endpoints: `GET /api/admin/reviews/vehicle/[id]`, `GET .../approve`, `POST .../reject`.
-
----
-
-## 🛠️ Tech Stack
-
-| Domain | Technologies |
-| :--- | :--- |
-| **Framework** | [Next.js 16 (App Router)](https://nextjs.org/), [React 19](https://react.dev/) |
-| **Language** | [TypeScript 5](https://www.typescriptlang.org/), [JavaScript (ES Modules)](https://developer.mozilla.org/) |
-| **Styling** | [Tailwind CSS v4](https://tailwindcss.com/), Glassmorphism |
-| **Animations** | [Framer Motion / Motion](https://motion.dev/) |
-| **Real-Time WebSockets** | [Socket.IO](https://socket.io/), [Socket.IO Client](https://socket.io/docs/v4/client-api/) |
-| **Maps & Geolocation** | [Leaflet](https://leafletjs.com/), [React Leaflet](https://react-leaflet.js.org/), OpenStreetMap, OSRM / Nominatim |
-| **Payments** | [Razorpay SDK](https://razorpay.com/), Webhooks & Signature Verification |
-| **Generative AI** | [Google Gemini AI API](https://ai.google.dev/) (Contextual Multilingual Chat Suggestions) |
-| **Data Visualization** | [Recharts](https://recharts.org/) (Interactive Revenue & Payout Bar Charts) |
-| **State Management** | [Redux Toolkit](https://redux-toolkit.js.org/), [React-Redux](https://react-redux.js.org/) |
-| **Database & ODM** | [MongoDB](https://www.mongodb.com/) (2dsphere Geospatial Indexing), [Mongoose 9](https://mongoosejs.com/) |
-| **Authentication** | [NextAuth.js v5 Beta](https://authjs.dev/), [Bcrypt](https://www.npmjs.com/package/bcrypt) |
-| **Cloud Storage** | [Cloudinary SDK](https://cloudinary.com/) (Buffer uploads) |
-| **Video Calling** | [ZegoCloud UIKit](https://www.zegocloud.com/) (1-on-1 Video KYC) |
-| **Mailing Service** | [Nodemailer](https://nodemailer.com/) (Registration, Pickup OTP, and Drop OTP) |
-| **Icons** | [Lucide React](https://lucide.dev/), [React Icons](https://react-icons.github.io/react-icons/) |
-
----
-
-## 📂 Project Architecture & Structure
+This repository contains the main Next.js application.
 
 ```text
-3.ridenest/
-├── ridenest/                            # Next.js Full-Stack Application
-│   ├── public/                          # Static assets (logo, vehicle illustrations)
-│   ├── src/
-│   │   ├── app/
-│   │   │   ├── admin/reviews/
-│   │   │   │   ├── partner/[id]/        # Admin partner document review page
-│   │   │   │   └── vehicle/[id]/        # Admin vehicle & pricing review page
-│   │   │   ├── api/
-│   │   │   │   ├── admin/
-│   │   │   │   │   ├── dashboard/       # Admin metrics & review queue API
-│   │   │   │   │   ├── earning/         # 7-day admin commission analytics API
-│   │   │   │   │   ├── reviews/         # Partner and vehicle review approval/rejection endpoints
-│   │   │   │   │   └── video-kyc/       # Video KYC start, pending & complete endpoints
-│   │   │   │   ├── auth/                # NextAuth, registration, and email OTP endpoints
-│   │   │   │   ├── booking/
-│   │   │   │   │   ├── active/          # Active customer booking details endpoint
-│   │   │   │   │   ├── create/          # Ride booking creation API
-│   │   │   │   │   └── [id]/            # Cancel and confirm endpoints
-│   │   │   │   ├── chat/
-│   │   │   │   │   ├── ai-suggestions/  # Gemini AI smart reply generator API
-│   │   │   │   │   ├── get-all/         # Chat messages retrieval endpoint
-│   │   │   │   │   └── sender/          # Chat message dispatch endpoint
-│   │   │   │   ├── partner/
-│   │   │   │   │   ├── bookings/        # Partner bookings, accept/reject, and pending requests
-│   │   │   │   │   │   └── otp/         # Pickup and Drop OTP send & verify endpoints
-│   │   │   │   │   ├── earning/         # 7-day partner payout analytics API
-│   │   │   │   │   ├── my-active/       # Current active ride for driver
-│   │   │   │   │   ├── onboarding/      # Bank, documents, pricing, and vehicle setup APIs
-│   │   │   │   │   └── video-kyc/       # Video KYC re-request endpoint
-│   │   │   │   ├── payment/
-│   │   │   │   │   ├── create/          # Razorpay order generation endpoint
-│   │   │   │   │   └── verify/          # Razorpay signature HMAC-SHA256 verification
-│   │   │   │   ├── user/
-│   │   │   │   │   ├── active-ride/     # Current user active ride query
-│   │   │   │   │   ├── bookings/        # Customer ride history endpoint
-│   │   │   │   │   └── me/              # User profile session endpoint
-│   │   │   │   └── vehicles/near-by/    # MongoDB 2dsphere nearby vehicle query API
-│   │   │   ├── partner/
-│   │   │   │   ├── active-ride/         # Driver live ride cockpit & OTP controls
-│   │   │   │   ├── bookings/            # Partner booking history
-│   │   │   │   ├── pending-requests/    # Incoming ride requests feed
-│   │   │   │   └── onboarding/          # Step forms: vehicle, documents, bank
-│   │   │   ├── user/
-│   │   │   │   ├── book/                # Route fare estimation & trip configuration
-│   │   │   │   ├── bookings/            # Customer ride history dashboard
-│   │   │   │   ├── checkout/            # Payment gateway checkout (Razorpay / Cash)
-│   │   │   │   ├── ride/[id]/           # Passenger live ride tracking & chat page
-│   │   │   │   └── search/              # OpenStreetMap vehicle discovery page
-│   │   │   ├── video-kyc/[roomId]/      # Live 1-on-1 ZegoCloud video KYC room
-│   │   │   ├── layout.tsx               # Root layout with Redux, Session, and GeoUpdater
-│   │   │   └── page.tsx                 # Role-based conditional home router
-│   │   ├── components/
-│   │   │   ├── AdminDashboard.tsx       # Admin KPI & review queue view
-│   │   │   ├── AdminEarning.tsx         # Admin 7-day revenue analytics (Recharts)
-│   │   │   ├── AnimatedCard.tsx         # Reusable Framer Motion hover card
-│   │   │   ├── AuthModel.tsx            # Login & Signup modal dialog
-│   │   │   ├── CompletedScreen.tsx      # Ride completion celebration & fare summary
-│   │   │   ├── ContentList.tsx          # Admin review queue lists & action cards
-│   │   │   ├── DocPreview.tsx           # Document preview component (Image & PDF)
-│   │   │   ├── Footer.tsx               # Global application footer
-│   │   │   ├── GeoUpdater.tsx           # Background driver GPS coordinate tracker
-│   │   │   ├── HeroSection.tsx          # Landing page hero banner
-│   │   │   ├── Kpi.tsx                  # Animated metric KPI card
-│   │   │   ├── LiveRideMap.tsx          # Leaflet live ride tracking & car marker map
-│   │   │   ├── Navbar.tsx               # Responsive role-aware top navigation bar
-│   │   │   ├── PanelContent.tsx         # Expandable mobile driver drawer & bottom sheet
-│   │   │   ├── PartnerDashboard.tsx     # 8-step onboarding stepper dashboard
-│   │   │   ├── PartnerEarning.tsx       # Partner 7-day earnings summary (Recharts)
-│   │   │   ├── PricingModel.tsx         # Step 6 modal for pricing rates, color & image upload
-│   │   │   ├── PublicHome.tsx           # Customer home view
-│   │   │   ├── RejectionCard.tsx        # Step 4 rejection alert card with reason & retry
-│   │   │   ├── RideChat.tsx             # Real-time chat with Gemini AI quick replies
-│   │   │   ├── SearchMap.tsx            # OpenStreetMap search & routing map
-│   │   │   ├── StatusCard.tsx           # Step 4 pending review status indicator card
-│   │   │   ├── TabButton.tsx            # Animated review queue tab navigation button
-│   │   │   ├── VehicleCard.tsx          # Vehicle catalog preview & booking trigger card
-│   │   │   └── VehicleSlider.tsx        # Interactive vehicle catalog slider
-│   │   ├── hooks/
-│   │   │   └── useGetMe.tsx             # Hook to fetch and hydrate user state
-│   │   ├── lib/
-│   │   │   ├── cloudinary.ts            # Cloudinary buffer upload utility
-│   │   │   ├── db.ts                    # MongoDB connection caching utility
-│   │   │   ├── geocoding.ts             # Nominatim/OSRM reverse geocoding utility
-│   │   │   ├── Provider.tsx             # Combined Redux & Session providers wrapper
-│   │   │   ├── razorpay.ts              # Razorpay SDK initialization
-│   │   │   ├── sendMail.ts              # Nodemailer OTP email dispatcher
-│   │   │   └── socket.ts                # Client-side Socket.IO singleton
-│   │   ├── models/
-│   │   │   ├── booking.model.ts         # Booking schema with locations, OTPs, fares & statuses
-│   │   │   ├── chatMessage.model.ts     # Chat schema with bookingId, sender & text
-│   │   │   ├── partnerBank.model.ts     # Partner bank & payout schema
-│   │   │   ├── partnerDocs.model.ts     # Partner KYC documents schema
-│   │   │   ├── user.model.ts            # User schema with roles, socketId & 2dsphere location
-│   │   │   └── vehicle.model.ts         # Vehicle schema with pricing rates & active status
-│   │   └── redux/
-│   │       ├── ReduxProvider.tsx        # Redux provider component
-│   │       ├── store.ts                 # Redux central store configuration
-│   │       └── userSlice.ts             # User & onboarding state slice
-│   ├── package.json
-│   └── README.md
-│
-└── ridenest-socketServer/               # Dedicated Real-Time Socket Microservice
-    ├── models/
-    │   └── user.model.js                # Socket user schema for location and online status
-    ├── index.js                         # Express + Socket.IO server & event handlers
-    ├── package.json
-    └── README.md
+RideNest/
+├── public/                  # Static assets
+├── src/
+│   ├── app/
+│   │   ├── admin/           # Admin review and dashboard pages
+│   │   ├── api/             # Next.js route handlers
+│   │   ├── partner/         # Partner dashboard and onboarding pages
+│   │   ├── user/            # Customer search, booking, checkout and ride pages
+│   │   ├── video-kyc/       # Video KYC room
+│   │   ├── layout.tsx
+│   │   └── page.tsx
+│   ├── components/          # Shared UI and feature components
+│   ├── hooks/               # React hooks
+│   ├── lib/                  # Database, auth helpers, integrations and utilities
+│   ├── models/               # Mongoose models
+│   ├── redux/                # Redux store and slices
+│   ├── auth.ts               # NextAuth configuration
+│   └── proxy.ts              # Request proxy / route handling
+├── next.config.ts
+├── package.json
+└── README.md
 ```
 
----
+The real-time service is maintained separately:
 
-## 🗄️ Database Schemas Summary
-
-- **`User`**: Core user entity storing credentials, role (`user` \| `partner` \| `admin`), `partnerStatus` (`pending` \| `approved` \| `rejected`), `rejectionReason`, `partnerOnBoardingSteps` (1 to 8), `videoKycStatus`, `videoKycRoomId`, `videoKycRejectionReason`, OTP, mobile number, `socketId`, `isOnline` status, and GeoJSON `location: { type: "Point", coordinates: [lng, lat] }` with a MongoDB `2dsphere` index.
-- **`Vehicle`**: Partner vehicle profile tracking `owner` reference, vehicle type (`bike`, `car`, `loading`, `truck`, `auto`), model name, registration number, `color`, `imageUrl`, pricing rates (`baseFare`, `pricePerKM`, `waitingCharge`), `status` (`approved` \| `pending` \| `rejected`), `rejectionReason`, and `isActive` availability flag.
-- **`Booking`**: Full ride lifecycle entity tracking:
-  - References to `user`, `driver`, and `vehicle`.
-  - Pickup and drop addresses with GeoJSON `Point` coordinates.
-  - Calculated `fare`, `userMobileNumber`, and `driverMobileNumber`.
-  - `bookingStatus`: `idle` \| `requested` \| `awaiting_payment` \| `confirmed` \| `started` \| `completed` \| `cancelled` \| `rejected` \| `expired`.
-  - `paymentStatus`: `pending` \| `paid` \| `cash` \| `failed` and `paymentDeadline`.
-  - Commission breakdown: `adminCommission` (10% platform fee) and `partnerAmount` (90% driver payout).
-  - Security OTP fields: `pickUpOtp`, `pickUpOtpExpires`, `dropOtp`, `dropOtpExpires`.
-- **`ChatMessage`**: Real-time communication entity storing `bookingId` reference, `sender` (`user` \| `driver`), `text`, and automatic timestamps.
-- **`PartnerDocs`**: KYC documents storing Cloudinary secure URLs for Aadhaar Card, Driving License (`licenseUrl`), and Vehicle RC, along with review status.
-- **`PartnerBank`**: Financial payout profile containing account holder name, bank account number, IFSC code, and UPI ID.
+**[Pratik-Tiruwa/ridenest-socketServer](https://github.com/Pratik-Tiruwa/ridenest-socketServer)**
 
 ---
 
-## 🚀 Getting Started
+## Getting started
 
-### 1. Prerequisites
-- **Node.js** (v18.18 or higher recommended)
-- **MongoDB** instance (local or MongoDB Atlas)
-- **Cloudinary** account (for KYC document and vehicle image uploads)
-- **ZegoCloud** developer account (for 1-on-1 Video KYC)
-- **Razorpay** account (for test payments)
-- **Google Gemini API Key** (for real-time chat reply suggestions)
+### Prerequisites
 
----
+- Node.js 20.9 or later.
+- npm.
+- A MongoDB database (local instance or MongoDB Atlas).
+- Credentials for the third-party services you intend to run: email, Cloudinary, Razorpay, Google OAuth, Gemini, and ZegoCloud.
+- The companion Socket.IO service for live location, chat, and real-time notifications.
 
-### 2. Installation
+### 1. Clone both repositories
 
-Clone the repository and install dependencies for both the main Next.js application and the Socket server:
+Keep the two repositories as sibling folders in your workspace:
 
 ```bash
-# Clone the repository
 git clone https://github.com/Pratik-Tiruwa/RideNest.git
-cd 3.ridenest
+git clone https://github.com/Pratik-Tiruwa/ridenest-socketServer.git
+```
 
-# Install Next.js frontend & API dependencies
-cd ridenest
-npm install
+### 2. Install dependencies
 
-# Install Socket microservice dependencies
-cd ../ridenest-socketServer
+Main application:
+
+```bash
+cd RideNest
 npm install
 ```
+
+Socket service, from a separate terminal:
+
+```bash
+cd ridenest-socketServer
+npm install
+```
+
+### 3. Configure environment variables
+
+Create a `.env.local` file in the main `RideNest` directory and a `.env` file in the `ridenest-socketServer` directory. See the variable reference below.
+
+### 4. Start the services
+
+Start the Socket.IO service:
+
+```bash
+cd ridenest-socketServer
+npm run dev
+```
+
+Start the Next.js application in another terminal:
+
+```bash
+cd RideNest
+npm run dev
+```
+
+The Next.js development server is configured to run on [http://localhost:3008](http://localhost:3008). The Socket.IO service defaults to port `6000`.
 
 ---
 
-### 3. Environment Variables Configuration
+## Environment variables
 
-#### Next.js Application (`ridenest/.env.local`):
+Do not commit real credentials or production secrets. Use separate credentials for local development and deployment.
+
+### Main application: `.env.local`
+
+| Variable | Purpose |
+| --- | --- |
+| `MONGODB_URL` | MongoDB connection string. |
+| `AUTH_SECRET` | NextAuth session/JWT secret. |
+| `AUTH_GOOGLE_ID` | Google OAuth client ID. |
+| `AUTH_GOOGLE_SECRET` | Google OAuth client secret. |
+| `EMAIL` | Sender email address used by Nodemailer. |
+| `PASS` | Email account app password when using Gmail SMTP. |
+| `CLOUDINARY_CLOUD_NAME` | Cloudinary cloud name. |
+| `CLOUDINARY_API_KEY` | Cloudinary API key. |
+| `CLOUDINARY_API_SECRET` | Cloudinary API secret. |
+| `RAZORPAY_KEY_ID` | Razorpay key ID. |
+| `RAZORPAY_KEY_SECRET` | Razorpay key secret. |
+| `NEXT_PUBLIC_RAZORPAY_KEY_ID` | Razorpay key ID used by the browser checkout integration. |
+| `GEMINI_API_URL` | Gemini generate-content endpoint URL, including the API key as required by the current integration. |
+| `NEXT_PUBLIC_ZEGO_APP_ID` | ZegoCloud application ID. |
+| `ZEGO_SERVER_SECRET` | ZegoCloud server secret. Keep this server-side. |
+| `NEXT_PUBLIC_SOCKET_SERVER_URL` | Socket service URL used by the browser client. |
+| `SOCKET_SERVER_URL` | Optional server-side Socket service URL for backend event dispatch. |
+| `SOCKET_JWT_SECRET` | Shared secret used to sign and verify Socket.IO authentication tokens. |
+| `SOCKET_INTERNAL_SECRET` | Shared secret for authenticated server-to-server socket event requests. |
+| `UPSTASH_REDIS_REST_URL` | Optional Upstash Redis REST URL for rate limiting. |
+| `UPSTASH_REDIS_REST_TOKEN` | Optional Upstash Redis REST token for rate limiting. |
+
+Example local configuration (replace every placeholder with your own value):
 
 ```env
-# Database
-MONGODB_URL=your_mongodb_connection_string
+MONGODB_URL=mongodb+srv://<username>:<password>@<cluster>/<database>
+AUTH_SECRET=<long-random-secret>
 
-# Authentication (NextAuth.js v5)
-AUTH_SECRET=your_nextauth_secret
-NEXTAUTH_URL=http://localhost:3008
+AUTH_GOOGLE_ID=<google-client-id>
+AUTH_GOOGLE_SECRET=<google-client-secret>
 
-# Google OAuth
-AUTH_GOOGLE_ID=your_google_client_id
-AUTH_GOOGLE_SECRET=your_google_client_secret
+EMAIL=<sender-email>
+PASS=<email-app-password>
 
-# Email Service (Nodemailer for OTPs)
-EMAIL=your_email@gmail.com
-PASS=your_email_app_password
+CLOUDINARY_CLOUD_NAME=<cloud-name>
+CLOUDINARY_API_KEY=<cloudinary-api-key>
+CLOUDINARY_API_SECRET=<cloudinary-api-secret>
 
-# Cloudinary Storage
-CLOUDINARY_CLOUD_NAME=your_cloudinary_cloud_name
-CLOUDINARY_API_KEY=your_cloudinary_api_key
-CLOUDINARY_API_SECRET=your_cloudinary_api_secret
+RAZORPAY_KEY_ID=<razorpay-key-id>
+RAZORPAY_KEY_SECRET=<razorpay-key-secret>
+NEXT_PUBLIC_RAZORPAY_KEY_ID=<razorpay-key-id>
 
-# ZegoCloud Video KYC
-NEXT_PUBLIC_ZEGO_APP_ID=your_zego_app_id
-NEXT_PUBLIC_ZEGO_SERVER_SECRET=your_zego_server_secret
+GEMINI_API_URL=<gemini-generate-content-endpoint-with-api-key>
 
-# Real-Time Socket.IO Server
+NEXT_PUBLIC_ZEGO_APP_ID=<zego-app-id>
+ZEGO_SERVER_SECRET=<zego-server-secret>
+
 NEXT_PUBLIC_SOCKET_SERVER_URL=http://localhost:6000
+SOCKET_SERVER_URL=http://localhost:6000
+SOCKET_JWT_SECRET=<shared-socket-jwt-secret>
+SOCKET_INTERNAL_SECRET=<shared-internal-service-secret>
 
-# Razorpay Payments
-RAZORPAY_KEY_ID=your_razorpay_key_id
-RAZORPAY_KEY_SECRET=your_razorpay_key_secret
-NEXT_PUBLIC_RAZORPAY_KEY_ID=your_razorpay_key_id
-
-# Google Gemini AI (Smart Chat Reply Suggestions)
-GEMINI_API_URL=https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=your_gemini_api_key
+UPSTASH_REDIS_REST_URL=<upstash-redis-url>
+UPSTASH_REDIS_REST_TOKEN=<upstash-redis-token>
 ```
 
-#### Socket Server (`ridenest-socketServer/.env`):
+### Socket service: `ridenest-socketServer/.env`
+
+| Variable | Purpose |
+| --- | --- |
+| `PORT` | HTTP and Socket.IO port. Defaults to `6000`. |
+| `MONGODB_URL` | MongoDB connection string. It should point to the same database used by the main application. |
+| `NEXT_BASE_URL` | Allowed application origin for Socket.IO CORS. |
+| `SOCKET_JWT_SECRET` | Must match the main application's socket JWT secret. |
+| `SOCKET_INTERNAL_SECRET` | Must match the main application's internal event secret. |
+| `UPSTASH_REDIS_REST_URL` | Optional Upstash Redis REST URL for HTTP emit rate limiting. |
+| `UPSTASH_REDIS_REST_TOKEN` | Optional Upstash Redis REST token for HTTP emit rate limiting. |
+
+Example:
 
 ```env
 PORT=6000
-MONGODB_URL=your_mongodb_connection_string
+MONGODB_URL=mongodb+srv://<username>:<password>@<cluster>/<database>
 NEXT_BASE_URL=http://localhost:3008
+
+SOCKET_JWT_SECRET=<same-value-as-main-app>
+SOCKET_INTERNAL_SECRET=<same-value-as-main-app>
+
+UPSTASH_REDIS_REST_URL=<upstash-redis-url>
+UPSTASH_REDIS_REST_TOKEN=<upstash-redis-token>
 ```
 
----
-
-### 4. Running the Development Environment
-
-Launch both services in separate terminal windows:
-
-```bash
-# Terminal 1: Run Socket.IO Server
-cd ridenest-socketServer
-npm run dev
-
-# Terminal 2: Run Next.js Application
-cd ridenest
-npm run dev
-```
-
-Open [http://localhost:3008](http://localhost:3008) in your browser to experience the application.
+For local development, configure the same MongoDB database and matching socket secrets in both services. If Upstash variables are omitted, the current rate-limiting implementation does not apply the Redis-backed limits.
 
 ---
 
-## 🛣️ Roadmap & Completed Milestones
+## Available scripts
 
-- [x] Complete Multi-Step Partner Onboarding & Document Uploads.
-- [x] Partner Document Approval / Rejection suite inside Admin Panel.
-- [x] Video KYC scheduling, real-time room call initiation, and Admin verification workflow.
-- [x] Vehicle pricing configuration, image upload, and Admin vehicle approval/rejection suite.
-- [x] Geolocation vehicle search with OpenStreetMap, Leaflet routing, and 10km radius MongoDB `$near` lookup.
-- [x] Flexible checkout with **Razorpay** online payment gateway & Cash on delivery.
-- [x] Dedicated real-time **Socket.IO** microservice for location streaming and chat room isolation.
-- [x] Live interactive ride tracking map with dynamic car marker and remaining distance/ETA updates.
-- [x] Dual OTP verification protocol (Pickup OTP & Drop OTP) dispatched via Nodemailer.
-- [x] In-ride real-time chat with **Google Gemini AI** context-aware, multilingual quick reply suggestions.
-- [x] Automated revenue and commission splits (10% platform fee, 90% driver payout).
-- [x] **Recharts** 7-day interactive earnings bar charts and KPI metrics for both Admin and Partners.
-- [ ] Advance scheduled ride bookings.
-- [ ] Automated partner instant payout withdrawals via Razorpay Route / Payouts.
-- [ ] Push notifications & SMS alerts via Twilio / Firebase Cloud Messaging.
+### Main application
+
+| Command | Description |
+| --- | --- |
+| `npm run dev` | Start Next.js in development mode on port 3008. |
+| `npm run build` | Create a production build. |
+| `npm run start` | Start the production Next.js server. |
+| `npm run lint` | Run ESLint. |
+
+### Socket service
+
+| Command | Description |
+| --- | --- |
+| `npm run dev` | Start the Socket.IO service with Nodemon. |
 
 ---
 
-## 👤 Author
-**Pratik Tiruwa**  
+## API overview
+
+The main application exposes REST endpoints through the Next.js App Router. The following table groups the main API areas; it is not intended to be an exhaustive endpoint specification.
+
+| Area | Route prefix | Responsibility |
+| --- | --- | --- |
+| Authentication | `/api/auth` | Registration, email verification, and NextAuth handlers. |
+| Customer bookings | `/api/booking`, `/api/user` | Create, confirm, cancel, and retrieve bookings. |
+| Vehicle discovery | `/api/vehicles` | Find nearby approved and active vehicles. |
+| Partner operations | `/api/partner` | Booking requests, ride OTPs, onboarding, earnings, and video KYC requests. |
+| Administration | `/api/admin` | Dashboard metrics, partner and vehicle reviews, and video KYC administration. |
+| Payments | `/api/payment` | Create Razorpay orders and verify checkout signatures. |
+| Chat | `/api/chat` | Retrieve and send ride messages and request AI reply suggestions. |
+| Real-time authentication | `/api/socket` | Issue short-lived tokens for Socket.IO connections. |
+
+The companion Socket.IO service exposes internal HTTP event-dispatch endpoints and Socket.IO events. Refer to its [README](https://github.com/Pratik-Tiruwa/ridenest-socketServer#readme) for the service-level interface.
+
+---
+
+## Data model overview
+
+The main application uses Mongoose models for the following domain entities:
+
+| Model | Responsibility |
+| --- | --- |
+| `User` | Account details, role, email verification, partner onboarding and KYC status, online presence, and location. |
+| `Vehicle` | Partner-owned vehicle details, registration number, category, image, pricing, approval status, and availability. |
+| `Booking` | Customer, driver, and vehicle references; pickup/drop locations; fare; booking and payment status; OTP fields; and commission values. |
+| `PartnerDocs` | Cloudinary document URLs and partner document review status. |
+| `PartnerBank` | Partner bank and payout information with review status. |
+| `ChatMessage` | Booking-scoped chat messages and sender information. |
+
+User and vehicle location data use GeoJSON Point coordinates in `[longitude, latitude]` order. A MongoDB `2dsphere` index supports nearby partner queries.
+
+---
+
+## Engineering notes and limitations
+
+This section describes implementation boundaries that matter when running or extending the project:
+
+- **External services are required for the full workflow.** Maps, email delivery, Cloudinary uploads, Razorpay checkout, Gemini suggestions, ZegoCloud video KYC, and Socket.IO depend on valid service configuration.
+- **Rate limiting depends on Upstash configuration.** The current application and socket service skip their Redis-backed rate limiters when the Upstash environment variables are absent. Configure them for environments where rate limiting is required.
+- **Payment verification needs further hardening before production use.** The current API validates the Razorpay HMAC signature, but the booking record does not persist the Razorpay order ID. The verification flow should bind the order to the booking and reconcile payment status, amount, and currency with Razorpay, preferably with webhook-based reconciliation and an atomic booking-state transition.
+- **Socket delivery is real-time, not durable messaging.** An emitted event is not a persisted message queue and does not guarantee that a disconnected client received or processed it. Important state must remain in MongoDB and be recoverable through the application APIs.
+- **Socket deployment needs lifecycle and scaling work.** The current service stores a single socket ID per user. Multi-device support, robust reconnect handling, database-ready startup, and a Redis Socket.IO adapter should be considered before horizontal scaling.
+- **Booking transitions are enforced in route handlers.** Keep state-transition checks server-side and make updates atomic where concurrent requests could affect the same booking.
+- **Automated tests are not currently documented in the package scripts.** Add unit and integration coverage for authentication, authorization, booking transitions, payment verification, and socket event permissions before treating the application as production-ready.
+
+These are engineering follow-ups, not claims that the application is production-certified.
+
+---
+
+## Future work
+
+Potential next improvements include:
+
+- Add automated unit and integration tests for the critical booking and payment workflows.
+- Persist and reconcile Razorpay order/payment identifiers and add webhook handling.
+- Make booking state transitions atomic and explicitly model allowed transitions.
+- Add reliable multi-device socket session management and reconnect handling.
+- Add durable event delivery for notifications that must not be lost.
+- Add scheduled bookings and partner payout workflows.
+- Add structured logging, monitoring, and operational health checks.
+- Add deployment documentation for the Next.js application, MongoDB, and Socket.IO service.
+
+---
+
+## Author
+
+**Pratik Tiruwa**
+
 - GitHub: [@Pratik-Tiruwa](https://github.com/Pratik-Tiruwa)
+- Main project: [RideNest](https://github.com/Pratik-Tiruwa/RideNest)
+- Real-time service: [ridenest-socketServer](https://github.com/Pratik-Tiruwa/ridenest-socketServer)
