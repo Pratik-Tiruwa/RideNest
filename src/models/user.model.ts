@@ -2,10 +2,10 @@ import mongoose, { Document } from "mongoose";
 
 type VideoKycStatus =
     "not_required"
-    | "pending" 
+    | "pending"
     | "in_progress"
     | "approved"
-    | "reject" 
+    | "reject"
 
 export interface IUser extends Document {
     name: string;
@@ -15,18 +15,18 @@ export interface IUser extends Document {
     isEmailVerified?: boolean;
     otp?: string,
     otpExpiresAt?: Date,
-    partnerOnBoardingSteps:number, 
-    mobileNumber?:string,
-    partnerStatus: "pending" | "approved" | "rejected", 
-    rejectionReason? : string
-    videoKycStatus : VideoKycStatus
-    videoKycRoomId : string, 
-    videoKycRejectionReason : string,
-    socketId?: string | null, 
-    location? : {
-        type : "Point",
-        coordinates : [number, number],
-    }, 
+    partnerOnBoardingSteps: number,
+    mobileNumber?: string,
+    partnerStatus: "pending" | "approved" | "rejected",
+    rejectionReason?: string
+    videoKycStatus: VideoKycStatus
+    videoKycRoomId: string,
+    videoKycRejectionReason: string,
+    socketId?: string | null,
+    location?: {
+        type: "Point",
+        coordinates: [number, number],
+    },
     isOnline?: boolean,
     createdAt: Date;
     updatedAt: Date;
@@ -41,7 +41,8 @@ const userSchema = new mongoose.Schema<IUser>({
     email: {
         type: String,
         required: true,
-        unique: true
+        unique: true,
+        lowercase: true
     },
     password: {
         type: String,
@@ -57,36 +58,36 @@ const userSchema = new mongoose.Schema<IUser>({
         default: false
     },
 
-    partnerOnBoardingSteps :  {
-        type : Number, 
-        min:0,
-        max:8, 
-        default:0
-    }, 
-
-    mobileNumber : {
-        type : String, 
-        length : 10
-    }, 
-
-    partnerStatus : { 
-        type :String, 
-        enum : ["pending", "approved", "rejected"], 
-        default : "pending"
-    }, 
-    rejectionReason : { 
-        type : String
-    }, 
-    videoKycStatus : { 
-        type : String, 
-        enum : ["not_required", "pending", "in_progress" , "approved", "reject"],
-        default : "not_required"
+    partnerOnBoardingSteps: {
+        type: Number,
+        min: 0,
+        max: 8,
+        default: 0
     },
-    videoKycRoomId : { 
-        type : String, 
-    }, 
-    videoKycRejectionReason : { 
-        type : String
+
+    mobileNumber: {
+        type: String,
+        length: 10
+    },
+
+    partnerStatus: {
+        type: String,
+        enum: ["pending", "approved", "rejected"],
+        default: "pending"
+    },
+    rejectionReason: {
+        type: String
+    },
+    videoKycStatus: {
+        type: String,
+        enum: ["not_required", "pending", "in_progress", "approved", "reject"],
+        default: "not_required"
+    },
+    videoKycRoomId: {
+        type: String,
+    },
+    videoKycRejectionReason: {
+        type: String
     },
     otp: {
         type: String,
@@ -95,26 +96,26 @@ const userSchema = new mongoose.Schema<IUser>({
     otpExpiresAt: {
         type: Date,
         select: false,
-    }, 
-    socketId :  {
-        type : String
-    }, 
-    location : { 
-        type : { 
-            type : String, 
-            enum:["Point"]
-        }, 
-        coordinates : [Number]
-    }, 
-    isOnline : {
-        type : Boolean, 
-        default : false, 
-        index : true
+    },
+    socketId: {
+        type: String
+    },
+    location: {
+        type: {
+            type: String,
+            enum: ["Point"]
+        },
+        coordinates: [Number]
+    },
+    isOnline: {
+        type: Boolean,
+        default: false,
+        index: true
     }
 
 }, { timestamps: true })
 
-userSchema.index({location:"2dsphere"})
+userSchema.index({ location: "2dsphere" })
 
 const User = mongoose.models.User || mongoose.model("User", userSchema);
 export default User

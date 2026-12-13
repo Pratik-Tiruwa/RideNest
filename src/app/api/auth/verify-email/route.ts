@@ -2,10 +2,13 @@ import { serverError } from "@/lib/apiAuth";
 import connectDb from "@/lib/db";
 import { isNonEmptyString } from "@/lib/validation";
 import User from "@/models/user.model";
+import { applyRateLimit} from "@/lib/rateLimit";
 
 export async function POST(req: Request) {
     try {
-        await connectDb();
+        const ipRateLimitRes = await applyRateLimit(req, "auth");
+        if (ipRateLimitRes) return ipRateLimitRes;
+
         const { email, otp } = await req.json();
 
         if (!isNonEmptyString(email) || !isNonEmptyString(otp)) {
@@ -14,6 +17,16 @@ export async function POST(req: Request) {
                 { status: 400 }
             )
         }
+
+        const normalizedEmail = email.trim().toLowerCase();
+        const emailRateLimitRes = await applyRateLimit(
+            req,
+            "auth",
+            `email: ${normalizedEmail}`
+        );
+
+        if (emailRateLimitRes) return emailRateLimitRes;
+        await connectDb();
 
         let user = await User.findOne({ email }).select("+otp +otpExpiresAt")
         if (!user) {
@@ -24,35 +37,35 @@ export async function POST(req: Request) {
         }
 
 
-        if(user.isEmailVerified) { 
+        if (user.isEmailVerified) {
             return Response.json(
-                {message : "Email is already verified"}, 
-                {status : 400}
+                { message: "Email is already verified" },
+                { status: 400 }
             )
         }
 
-        if(!user.otpExpiresAt ||user.otpExpiresAt < new Date()) { 
+        if (!user.otpExpiresAt || user.otpExpiresAt < new Date()) {
             return Response.json(
-                {message : "otp has been expired"}, 
-                {status : 400}
+                { message: "otp has been expired" },
+                { status: 400 }
             )
         }
 
-        if(!user.otp || user.otp != otp) { 
+        if (!user.otp || user.otp != otp) {
             return Response.json(
-                {message : "Invalid otp"}, 
-                {status : 400}
+                { message: "Invalid otp" },
+                { status: 400 }
             )
         }
 
-        user.isEmailVerified = true; 
-        user.otp = undefined; 
-        user.otpExpiresAt = undefined; 
+        user.isEmailVerified = true;
+        user.otp = undefined;
+        user.otpExpiresAt = undefined;
         await user.save();
 
         return Response.json(
-            {message : "Email is verified"}, 
-            {status : 200}
+            { message: "Email is verified" },
+            { status: 200 }
         )
     } catch (error) {
         return serverError("auth/verify-email", error);

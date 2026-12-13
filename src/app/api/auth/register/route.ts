@@ -5,10 +5,15 @@ import { NextRequest, NextResponse } from "next/server";
 import bcrypt from "bcrypt"
 import User from '@/models/user.model'
 import { sendMail } from "@/lib/sendMail";
+import { applyRateLimit } from "@/lib/rateLimit";
+
 
 export async function POST(req: NextRequest) {
 
     try {
+        const rateLimitRes = await applyRateLimit(req, "auth");
+        if (rateLimitRes) return rateLimitRes;
+
         const { name, email, password } = await req.json();
         if (!isNonEmptyString(name) || !isNonEmptyString(email) || !isNonEmptyString(password)) {
             return NextResponse.json(
