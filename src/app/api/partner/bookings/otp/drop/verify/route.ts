@@ -4,9 +4,13 @@ import connectDb from "@/lib/db";
 import Booking from "@/models/booking.model";
 import { NextRequest, NextResponse } from "next/server";
 import { emitToSocket } from "@/lib/socketEmit";
+import { applyRateLimit } from "@/lib/rateLimit";
 
 export async function POST(req: NextRequest) {
     try {
+        const rateLimitRes = await applyRateLimit(req, "otp");
+        if (rateLimitRes) return rateLimitRes;
+
         const authResult = await requireAuth(["partner"]);
         if (authResult.error) return authResult.error;
 
@@ -79,10 +83,10 @@ export async function POST(req: NextRequest) {
         await booking.save();
 
         try {
-            await emitToSocket("/emit-room", { 
-                room: `ride-${booking._id}`, 
-                event:"ride-status-update", 
-                data: {bookingStatus:"completed"}
+            await emitToSocket("/emit-room", {
+                room: `ride-${booking._id}`,
+                event: "ride-status-update",
+                data: { bookingStatus: "completed" }
             })
         } catch (socketError) {
             console.log("Socket emit room error : ", socketError)

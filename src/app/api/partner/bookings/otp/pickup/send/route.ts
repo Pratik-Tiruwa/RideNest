@@ -5,9 +5,13 @@ import { sendMail } from "@/lib/sendMail";
 import Booking from "@/models/booking.model";
 import { NextRequest, NextResponse } from "next/server";
 import { emitToSocket } from "@/lib/socketEmit";
+import { applyRateLimit } from "@/lib/rateLimit";
 
 export async function POST(req: NextRequest) {
     try {
+        const rateLimitRes = await applyRateLimit(req, "otp")
+        if (rateLimitRes) return rateLimitRes;
+
         const authResult = await requireAuth(["partner"]);
         if (authResult.error) return authResult.error;
 
