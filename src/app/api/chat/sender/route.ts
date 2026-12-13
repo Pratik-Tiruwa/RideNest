@@ -4,13 +4,18 @@ import connectDb from "@/lib/db"
 import Booking from "@/models/booking.model";
 import ChatMessage from "@/models/chatMessage.model";
 import { NextRequest, NextResponse } from "next/server"
+import { applyRateLimit } from "@/lib/rateLimit";
 
 export async function POST(req: NextRequest) {
     try {
         const authResult = await requireAuth();
         if (authResult.error) return authResult.error;
 
+        const rateLimitRes = await applyRateLimit(req, "general", authResult.userId);
+        if (rateLimitRes) return rateLimitRes;
+
         await connectDb();
+
         const { bookingId, text } = await req.json();
 
         const invalidId = requireValidObjectId(bookingId, "bookingId");

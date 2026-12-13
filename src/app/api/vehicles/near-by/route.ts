@@ -3,9 +3,13 @@ import connectDb from "@/lib/db";
 import User from "@/models/user.model";
 import Vehicle from "@/models/vehicle.model";
 import { NextRequest, NextResponse } from "next/server";
+import { applyRateLimit } from "@/lib/rateLimit";
 
 export async function POST(req: NextRequest) {
     try {
+        const rateLimitRes = await applyRateLimit(req, "general");
+        if (rateLimitRes) return rateLimitRes;
+
         await connectDb();
         const { latitude, longitude, vehicleType } = await req.json()
 

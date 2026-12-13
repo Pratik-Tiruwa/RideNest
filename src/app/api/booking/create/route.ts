@@ -8,6 +8,7 @@ import Vehicle from "@/models/vehicle.model";
 import { emitToSocket } from "@/lib/socketEmit";
 import axios from "axios";
 import { NextRequest, NextResponse } from "next/server";
+import { applyRateLimit } from "@/lib/rateLimit";
 
 function isValidCoordinates(coords: unknown): coords is [number, number] {
     if (!Array.isArray(coords) || coords.length !== 2) return false;
@@ -47,8 +48,12 @@ async function computeRouteDistanceKm(
 
 export async function POST(req: NextRequest) {
     try {
+
         const authResult = await requireAuth();
         if (authResult.error) return authResult.error;
+
+        const rateLimitRes = await applyRateLimit(req, "general", authResult.userId);
+        if (rateLimitRes) return rateLimitRes;
 
         await connectDb();
 
@@ -134,12 +139,12 @@ export async function POST(req: NextRequest) {
             driverMobileNumber: driver.mobileNumber,
 
             bookingStatus: "requested"
-        }) 
+        })
 
-        await emitToSocket("/emit", { 
-            event:"new-booking", 
-            userId:driverId, 
-            data:booking
+        await emitToSocket("/emit", {
+            event: "new-booking",
+            userId: driverId,
+            data: booking
         })
 
         return NextResponse.json(
