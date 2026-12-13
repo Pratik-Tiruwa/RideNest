@@ -6,60 +6,83 @@ import { NextRequest, NextResponse } from "next/server";
 import { emitToSocket } from "@/lib/socketEmit";
 
 export async function POST(
-    req:NextRequest, 
-    context:{params: Promise<{id:string}>}
-){ 
+    req: NextRequest,
+    context: { params: Promise<{ id: string }> }
+) {
     try {
         const authResult = await requireAuth();
         if (authResult.error) return authResult.error;
 
-        await connectDb(); 
-        const bookingId = (await context.params).id
+        await connectDb();
+        const bookingId = (await context.params).id;
 
         const invalidId = requireValidObjectId(bookingId, "bookingId");
         if (invalidId) return invalidId;
 
-        const booking = await Booking.findById(bookingId)
-        if(!booking) { 
+        const booking = await Booking.findById(bookingId);
+        if (!booking) {
             return NextResponse.json(
-                {success:false, message: "booking not found"},
-                {status: 404}
-            )
-        } 
+                { success: false, message: "Booking not found" },
+                { status: 404 }
+            );
+        }
 
         const forbidden = requireOwnership(booking.user, authResult.userId);
         if (forbidden) return forbidden;
 
-        if (booking.bookingStatus !== "awaiting_payment") {
+        if (booking.razorpayOrderId) {
             return NextResponse.json(
-                { success: false, message: "Booking is not awaiting payment" },
-                { status: 400 }
-            )
+                {
+                    success: false,
+                    message: "An online payment order already exists for this booking. Complete that payment or create a new booking.",
+                },
+                { status: 409 }
+            );
         }
 
-        booking.paymentStatus="cash"
-        booking.bookingStatus="confirmed"
+        // The conditional update prevents cash confirmation racing with online payment verification.
+        const confirmedBooking = await Booking.findOneAndUpdate(
+            {
+                _id: booking._id,
+                user: authResult.userId,
+                bookingStatus: "awaiting_payment",
+                paymentStatus: "pending",
+                $or: [
+                    { razorpayOrderId: { $exists: false } },
+                    { razorpayOrderId: null },
+                ],
+            },
+            {
+                $set: {
+                    paymentStatus: "cash",
+                    bookingStatus: "confirmed",
+                },
+            },
+            { new: true, runValidators: true }
+        );
 
-        await booking.save()  
+        if (!confirmedBooking) {
+            return NextResponse.json(
+                { success: false, message: "Booking state changed. Refresh and try again." },
+                { status: 409 }
+            );
+        }
 
         try {
-            await emitToSocket("/emit", { 
-                event:"booking-updated", 
-                userId:booking.driver, 
-                data:{
-                    bookingId:booking._id, 
-                    bookingStatus:"confirmed", 
-                    paymentStatus:"cash"
-                }
+            await emitToSocket("/emit", {
+                event: "booking-updated",
+                userId: confirmedBooking.driver,
+                data: {
+                    bookingId: confirmedBooking._id,
+                    bookingStatus: "confirmed",
+                    paymentStatus: "cash",
+                },
             });
         } catch (socketError) {
-            console.log("Socker emit error: ", socketError);
+            console.error("Socket emit error:", socketError);
         }
 
-        return NextResponse.json(
-            {success:true}, 
-            {status : 200}
-        )
+        return NextResponse.json({ success: true }, { status: 200 });
     } catch (error) {
         return serverError("booking/confirm", error, { success: false });
     }
