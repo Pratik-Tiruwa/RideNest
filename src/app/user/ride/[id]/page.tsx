@@ -2,7 +2,7 @@
 import dynamic from 'next/dynamic'
 import { BookingStatus, IBooking, PaymentStatus } from '@/models/booking.model'
 import axios from 'axios'
-import React, { useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useState } from 'react'
 import { motion } from "motion/react"
 import { ChevronUp, IdCardLanyard, Zap } from 'lucide-react'
 import PanelContent from '@/components/PanelContent'
@@ -106,6 +106,16 @@ function page() {
                         setPickUpPos([data.pickUpLocation.coordinates[1], data.pickUpLocation.coordinates[0]])
                         setDropPos([data.dropLocation.coordinates[1], data.dropLocation.coordinates[0]])
                     }
+                    const driverCoords = data.driver?.location?.coordinates;
+                    if (
+                        Array.isArray(driverCoords) &&
+                        driverCoords.length === 2 &&
+                        Number.isFinite(driverCoords[0]) &&
+                        Number.isFinite(driverCoords[1]) &&
+                        (driverCoords[0] !== 0 || driverCoords[1] !== 0)
+                    ) {
+                        setDriverPos(prev => prev ?? [driverCoords[1], driverCoords[0]])
+                    }
                 }
                 setLoading(false)
             } catch (error: any) {
@@ -160,6 +170,18 @@ function page() {
         setChatOpen(prev => !prev)
     }
 
+    const handleStats = useCallback(({ distanceToPickUp, etaToPickUp, distanceToDrop, etaToDrop }: {
+        distanceToPickUp: number;
+        etaToPickUp: number;
+        distanceToDrop: number;
+        etaToDrop: number;
+    }) => {
+        setDistanceToPickUp(distanceToPickUp)
+        setEtaToPickUp(etaToPickUp)
+        setDistanceToDrop(distanceToDrop)
+        setEtaToDrop(etaToDrop)
+    }, [])
+
 
     if (loading) {
         return (
@@ -206,12 +228,7 @@ function page() {
                     pickUpLocation={pickUpPos}
                     dropLocation={dropPos}
                     mapStatus={MAP_STATUS[booking?.bookingStatus!]}
-                    onStats={({ distanceToPickUp, etaToPickUp, distanceToDrop, etaToDrop }) => {
-                        setDistanceToPickUp(distanceToPickUp)
-                        setEtaToPickUp(etaToPickUp)
-                        setDistanceToDrop(distanceToDrop)
-                        setEtaToDrop(etaToDrop)
-                    }}
+                    onStats={handleStats}
                 />
 
 

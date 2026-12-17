@@ -220,6 +220,16 @@ function page() {
                         setPickUpPos([data.pickUpLocation.coordinates[1], data.pickUpLocation.coordinates[0]])
                         setDropPos([data.dropLocation.coordinates[1], data.dropLocation.coordinates[0]])
                     }
+                    const driverCoords = data.driver?.location?.coordinates;
+                    if (
+                        Array.isArray(driverCoords) &&
+                        driverCoords.length === 2 &&
+                        Number.isFinite(driverCoords[0]) &&
+                        Number.isFinite(driverCoords[1]) &&
+                        (driverCoords[0] !== 0 || driverCoords[1] !== 0)
+                    ) {
+                        setDriverPos(prev => prev ?? [driverCoords[1], driverCoords[0]])
+                    }
                 }
                 setLoading(false)
             } catch (error: any) {
@@ -241,7 +251,7 @@ function page() {
         }
 
         const socket = getSocket();
-        const watchId = navigator.geolocation.watchPosition((pos) => {
+        const handlePosition = (pos: GeolocationPosition) => {
             const lat = pos.coords.latitude
             const lon = pos.coords.longitude
             setDriverPos([lat, lon])
@@ -256,7 +266,17 @@ function page() {
                     status: statusRef.current
                 })
             }
-        },
+        }
+
+        // Fast coarse fix first so route & socket update don't wait on cold high-accuracy GPS
+        navigator.geolocation.getCurrentPosition(
+            handlePosition,
+            () => {},
+            { enableHighAccuracy: false, maximumAge: 30000, timeout: 4000 }
+        )
+
+        const watchId = navigator.geolocation.watchPosition(
+            handlePosition,
             (error) => { console.log("gps error", error) },
             { enableHighAccuracy: true, maximumAge: 2000, timeout: 10000 }
         )

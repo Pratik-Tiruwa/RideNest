@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { MapContainer, Marker, Polyline, TileLayer } from 'react-leaflet'
+import { MapContainer, Marker, Polyline, TileLayer, useMap } from 'react-leaflet'
 import L from "leaflet"
 import axios from 'axios'
 import { haversineKm } from '@/lib/geocoding'
@@ -17,6 +17,26 @@ type Props = {
     }) => void
 
 }
+
+function FitInitialBounds({ p1, p2 }: { p1: [number, number]; p2: [number, number] }) {
+    const map = useMap();
+    const fittedRef = useRef(false);
+
+    useEffect(() => {
+        if (fittedRef.current) return;
+        fittedRef.current = true;
+        const timer = setTimeout(() => {
+            map.invalidateSize();
+            map.fitBounds([p1, p2], { padding: [55, 55], maxZoom: 15, animate: true });
+        }, 100);
+        return () => clearTimeout(timer);
+    }, [p1[0], p1[1], p2[0], p2[1], map]);
+
+    return null;
+}
+
+const OSRM_TIMEOUT_MS = 6000;
+const FALLBACK_SPEED_KMH = 30;
 
 const pickUpIcon = new L.DivIcon({
     html: `<div style="display:flex;flex-direction:column;align-items:center;filter:drop-shadow(0 4px 12px rgba(0,0,0,0.28)">
@@ -82,6 +102,37 @@ const isValidCoords = (coords: any): coords is [number, number] =>
     !isNaN(coords[0]) &&
     !isNaN(coords[1]);
 
+const fetchOsrmRoute = async (
+    start: [number, number],
+    end: [number, number],
+    signal?: AbortSignal
+): Promise<{ coords: [number, number][]; distanceKm: number; etaMin: number }> => {
+    try {
+        const res = await axios.get(
+            `https://router.project-osrm.org/route/v1/driving/${start[1]},${start[0]};${end[1]},${end[0]}?overview=full&geometries=geojson`,
+            { signal, timeout: OSRM_TIMEOUT_MS }
+        );
+        const route = res.data?.routes?.[0];
+        if (route?.geometry?.coordinates?.length) {
+            return {
+                coords: route.geometry.coordinates.map(([lon, lat]: number[]) => [lat, lon] as [number, number]),
+                distanceKm: (route.distance ?? 0) / 1000,
+                etaMin: (route.duration ?? 0) / 60
+            };
+        }
+    } catch (error) {
+        if (axios.isCancel(error)) throw error;
+        console.log(error);
+    }
+
+    const distanceKm = haversineKm(start, end);
+    return {
+        coords: [start, end],
+        distanceKm,
+        etaMin: (distanceKm / FALLBACK_SPEED_KMH) * 60
+    };
+};
+
 function LiveRideMap({ driverLocation, pickUpLocation, dropLocation, mapStatus, onStats }: Props) {
 
     const [routeToPickUp, setRouteToPickUp] = useState<[number, number][]>([])
@@ -90,18 +141,63 @@ function LiveRideMap({ driverLocation, pickUpLocation, dropLocation, mapStatus, 
     const lastFetchedPosRef = useRef<[number, number] | null>(null)
     const lastFetchedAtRef = useRef<number>(0)
     const lastMapStatusRef = useRef<string>("")
+    const driverAbortRef = useRef<AbortController | null>(null)
+    const hasDriverDropRouteRef = useRef<boolean>(false)
+    const onStatsRef = useRef(onStats)
+    onStatsRef.current = onStats
+
+    const statsRef = useRef({
+        distanceToPickUp: 0,
+        etaToPickUp: 0,
+        distanceToDrop: 0,
+        etaToDrop: 0
+    })
 
     const isValidDriver = isValidCoords(driverLocation);
     const isValidPickUp = isValidCoords(pickUpLocation);
     const isValidDrop = isValidCoords(dropLocation);
 
     useEffect(() => {
-        if (!isValidDriver || !isValidPickUp || !isValidDrop) return;
+        return () => {
+            driverAbortRef.current?.abort();
+        };
+    }, []);
+
+    // Fetch Pickup -> Drop route immediately without waiting for driverLocation
+    useEffect(() => {
+        if (!isValidPickUp || !isValidDrop || mapStatus === "completed") return;
+        if (mapStatus === "ongoing" && hasDriverDropRouteRef.current) return;
+
+        const controller = new AbortController();
+
+        const loadBaseDropRoute = async () => {
+            try {
+                const route = await fetchOsrmRoute(pickUpLocation, dropLocation, controller.signal);
+                if (mapStatus === "ongoing" && hasDriverDropRouteRef.current) return;
+
+                setRouteToDrop(route.coords);
+                statsRef.current = {
+                    ...statsRef.current,
+                    distanceToDrop: route.distanceKm,
+                    etaToDrop: route.etaMin
+                };
+                onStatsRef.current?.(statsRef.current);
+            } catch (error) {
+                if (!axios.isCancel(error)) console.log(error);
+            }
+        };
+
+        loadBaseDropRoute();
+        return () => controller.abort();
+    }, [pickUpLocation?.[0], pickUpLocation?.[1], dropLocation?.[0], dropLocation?.[1], mapStatus]);
+
+    // Fetch driver-specific route when driverLocation is available or mapStatus changes
+    useEffect(() => {
+        if (!isValidDriver || !isValidPickUp || !isValidDrop || mapStatus === "completed") return;
 
         const now = Date.now();
         const statusChanged = lastMapStatusRef.current !== mapStatus;
         const movedKm = lastFetchedPosRef.current ? haversineKm(lastFetchedPosRef.current, driverLocation) : Infinity;
-
 
         if (!statusChanged && movedKm < 0.05 && now - lastFetchedAtRef.current < 10000) {
             return;
@@ -111,71 +207,42 @@ function LiveRideMap({ driverLocation, pickUpLocation, dropLocation, mapStatus, 
         lastFetchedAtRef.current = now;
         lastMapStatusRef.current = mapStatus;
 
-
+        driverAbortRef.current?.abort();
         const controller = new AbortController();
-        const [pLat, pLon] = pickUpLocation;
-        const [dLat, dLon] = dropLocation;
-        const [drLat, drLon] = driverLocation;
+        driverAbortRef.current = controller;
 
-        const getRoute = async (startLat: number, startLon: number, endLat: number, endLon: number) => {
-            const res = await axios.get(
-                `https://router.project-osrm.org/route/v1/driving/${startLon},${startLat};${endLon},${endLat}?overview=full&geometries=geojson`,
-                { signal: controller.signal }
-            )
-            return res.data.routes?.[0]
-        }
-
-        const fetchRoutes = async () => {
+        const fetchDriverRoute = async () => {
             try {
                 if (mapStatus === "arriving") {
-                    const [pickUpRoute, dropRoute] = await Promise.all([
-                        getRoute(drLat, drLon, pLat, pLon),
-                        getRoute(dLat, dLon, drLat, drLon)
-                    ])
-
-                    if (pickUpRoute) {
-                        setRouteToPickUp(pickUpRoute.geometry.coordinates.map(([lon, lat]: number[]) => [lat, lon]))
-                    }
-
-                    if (dropRoute) {
-                        setRouteToDrop(dropRoute.geometry.coordinates.map(([lon, lat]: number[]) => [lat, lon]))
-                    }
-
-                    onStats?.({
-                        distanceToPickUp: (pickUpRoute?.distance ?? 0) / 1000,
-                        etaToPickUp: (pickUpRoute?.duration ?? 0) / 60,
-                        distanceToDrop: (dropRoute?.distance ?? 0) / 1000,
-                        etaToDrop: (dropRoute?.duration ?? 0) / 60
-                    })
-
+                    hasDriverDropRouteRef.current = false;
+                    const pickUpRoute = await fetchOsrmRoute(driverLocation, pickUpLocation, controller.signal);
+                    setRouteToPickUp(pickUpRoute.coords);
+                    statsRef.current = {
+                        ...statsRef.current,
+                        distanceToPickUp: pickUpRoute.distanceKm,
+                        etaToPickUp: pickUpRoute.etaMin
+                    };
+                    onStatsRef.current?.(statsRef.current);
                 } else {
-                    setRouteToPickUp([])
-                    const dropRoute = await getRoute(
-                        dLat,
-                        dLon,
-                        drLat,
-                        drLon
-                    )
-                    if (dropRoute) {
-                        setRouteToDrop(dropRoute.geometry.coordinates.map(([lon, lat]: number[]) => [lat, lon]))
-                    }
-
-                    onStats?.({
+                    setRouteToPickUp([]);
+                    const dropRoute = await fetchOsrmRoute(driverLocation, dropLocation, controller.signal);
+                    hasDriverDropRouteRef.current = true;
+                    setRouteToDrop(dropRoute.coords);
+                    statsRef.current = {
                         distanceToPickUp: 0,
                         etaToPickUp: 0,
-                        distanceToDrop: (dropRoute?.distance ?? 0) / 1000,
-                        etaToDrop: (dropRoute?.duration ?? 0) / 60
-                    })
-
+                        distanceToDrop: dropRoute.distanceKm,
+                        etaToDrop: dropRoute.etaMin
+                    };
+                    onStatsRef.current?.(statsRef.current);
                 }
             } catch (error) {
-                if (!axios.isCancel(error)) console.log(error)
+                if (!axios.isCancel(error)) console.log(error);
             }
         };
 
-        fetchRoutes();
-        return () => controller.abort();
-    }, [driverLocation?.[0], driverLocation?.[1], mapStatus])
+        fetchDriverRoute();
+    }, [driverLocation?.[0], driverLocation?.[1], pickUpLocation?.[0], pickUpLocation?.[1], dropLocation?.[0], dropLocation?.[1], mapStatus]);
 
     const showPickUpMarker = mapStatus === "arriving"
     const showPickUpRoute = mapStatus === "arriving" && routeToPickUp.length > 0
@@ -193,6 +260,10 @@ function LiveRideMap({ driverLocation, pickUpLocation, dropLocation, mapStatus, 
                     attribution='&copy; <a href="https://carto.com/">CARTO</a> contributors'
                     url={process.env.NEXT_PUBLIC_CARDO_URL || 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png'}
                 />
+
+                {isValidPickUp && isValidDrop && (
+                    <FitInitialBounds p1={pickUpLocation} p2={dropLocation} />
+                )}
 
                 {isValidPickUp && showPickUpMarker && (
                     <Marker
