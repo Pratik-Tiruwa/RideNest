@@ -63,18 +63,27 @@ The vehicle model also stores a waiting-charge value for pricing configuration.
 - Customers can create a booking against an approved partner and vehicle.
 - Partners can accept or reject incoming booking requests.
 - Customers can confirm a booking with cash or proceed through Razorpay Checkout.
+- Razorpay orders are stored against the booking and reused when the customer retries order creation.
+- Online payment verification checks the signed checkout response, confirms that the order belongs to the booking, and validates the order receipt, amount, currency, and captured payment status with Razorpay.
+- Online payment and cash confirmation use conditional database updates so concurrent requests cannot both confirm the same pending booking.
+- A booking stores its Razorpay order and payment identifiers for reconciliation and idempotent verification retries.
 - Booking status is tracked through states such as `requested`, `awaiting_payment`, `confirmed`, `started`, `completed`, `cancelled`, and `rejected`.
 - Pickup and drop OTP workflows are used during the ride lifecycle.
 - Commission and partner amount are calculated when the payment or trip completion flow updates the booking.
+
+**Payment flow note:** Once a Razorpay order has been created for a booking, the current flow does not allow switching that booking to cash. An abandoned or failed online order needs a deliberate recovery path rather than silently creating a second payment route.
 
 #### 4. Live ride updates and communication
 
 - A dedicated Socket.IO service handles persistent client connections and real-time event delivery.
 - Authenticated clients obtain a short-lived socket token from the Next.js backend.
 - Ride participants can join booking-specific rooms.
-- Driver location updates are broadcast to the relevant ride room.
+- Driver location updates are broadcast to the relevant ride room after participant and coordinate validation.
 - Customers and partners can exchange in-ride chat messages.
 - Chat messages are stored in MongoDB.
+- The socket service waits for MongoDB before accepting connections.
+- Socket disconnect cleanup checks the stored socket ID before marking a user offline, preventing an older connection from clearing a newer connection's presence.
+- The user model still stores one active socket ID per user; simultaneous multi-device sessions are not implemented.
 - Gemini API integration generates short reply suggestions based on the latest chat message.
 
 #### 5. Partner onboarding and verification
@@ -432,9 +441,9 @@ This section describes implementation boundaries that matter when running or ext
 
 - **External services are required for the full workflow.** Maps, email delivery, Cloudinary uploads, Razorpay checkout, Gemini suggestions, ZegoCloud video KYC, and Socket.IO depend on valid service configuration.
 - **Rate limiting depends on Upstash configuration.** The current application and socket service skip their Redis-backed rate limiters when the Upstash environment variables are absent. Configure them for environments where rate limiting is required.
-- **Payment verification needs further hardening before production use.** The current API validates the Razorpay HMAC signature, but the booking record does not persist the Razorpay order ID. The verification flow should bind the order to the booking and reconcile payment status, amount, and currency with Razorpay, preferably with webhook-based reconciliation and an atomic booking-state transition.
+- **Payment safeguards are implemented in the backend-hardening branch and are pending review.** The updated flow persists Razorpay order/payment identifiers, binds the order to its booking, checks the order receipt, amount, currency and paid status, verifies that the payment is captured, and uses atomic booking-state updates. Razorpay webhook reconciliation, operational handling for abandoned orders, and automated payment integration tests remain outstanding. Do not treat these branch changes as deployed until the pull request is reviewed and merged.
 - **Socket delivery is real-time, not durable messaging.** An emitted event is not a persisted message queue and does not guarantee that a disconnected client received or processed it. Important state must remain in MongoDB and be recoverable through the application APIs.
-- **Socket deployment needs lifecycle and scaling work.** The current service stores a single socket ID per user. Multi-device support, robust reconnect handling, database-ready startup, and a Redis Socket.IO adapter should be considered before horizontal scaling.
+- **Socket deployment still needs scaling work.** The hardening branch makes disconnect cleanup conditional on the socket ID and waits for MongoDB before starting the listener. The current service still stores one socket ID per user and does not provide durable event delivery or a Redis Socket.IO adapter for horizontal scaling.
 - **Booking transitions are enforced in route handlers.** Keep state-transition checks server-side and make updates atomic where concurrent requests could affect the same booking.
 - **Automated tests are not currently documented in the package scripts.** Add unit and integration coverage for authentication, authorization, booking transitions, payment verification, and socket event permissions before treating the application as production-ready.
 
@@ -447,8 +456,9 @@ These are engineering follow-ups, not claims that the application is production-
 Potential next improvements include:
 
 - Add automated unit and integration tests for the critical booking and payment workflows.
-- Persist and reconcile Razorpay order/payment identifiers and add webhook handling.
-- Make booking state transitions atomic and explicitly model allowed transitions.
+- Add Razorpay webhook reconciliation and operational recovery for abandoned or failed online orders.
+- Add integration tests for payment success, invalid signatures, mismatched orders, duplicate verification, and concurrent cash/online confirmation.
+- Model all booking state transitions explicitly and audit every route for atomic updates.
 - Add reliable multi-device socket session management and reconnect handling.
 - Add durable event delivery for notifications that must not be lost.
 - Add scheduled bookings and partner payout workflows.

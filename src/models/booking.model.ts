@@ -18,7 +18,7 @@ export type PaymentStatus = "pending"
     | "failed";
 
 export interface IBooking {
-    _id?:mongoose.Types.ObjectId
+    _id?: mongoose.Types.ObjectId
     user: mongoose.Types.ObjectId
     driver: mongoose.Types.ObjectId
     vehicle: mongoose.Types.ObjectId
@@ -42,7 +42,10 @@ export interface IBooking {
 
     bookingStatus: BookingStatus
     paymentStatus: PaymentStatus
-    paymentDeadline:Date
+    paymentDeadline: Date
+
+    razorpayOrderId?: string
+    razorpayPaymentId?: string
 
     adminCommission: number
     partnerAmount: number
@@ -105,7 +108,8 @@ const bookingSchema = new mongoose.Schema<IBooking>({
 
     fare: {
         type: Number,
-        required: true
+        required: true,
+        min: 1
     },
 
     userMobileNumber: {
@@ -128,10 +132,20 @@ const bookingSchema = new mongoose.Schema<IBooking>({
         type: String,
         enum: ["pending", "paid", "cash", "failed"],
         default: "pending"
-    }, 
+    },
 
-    paymentDeadline : { 
-        type:Date
+    paymentDeadline: {
+        type: Date
+    },
+
+    razorpayOrderId: {
+        type: String,
+        default: undefined
+    },
+
+    razorpayPaymentId: {
+        type: String,
+        default: undefined
     },
 
     adminCommission: {
