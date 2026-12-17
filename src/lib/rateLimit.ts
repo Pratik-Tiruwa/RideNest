@@ -68,6 +68,7 @@ export async function applyRateLimit(
             return NextResponse.json(
                 {
                     message: `Too many requests. Please try again in ${retryAfterSeconds} seconds.`,
+                    retryAfterSeconds: retryAfterSeconds,
                 },
                 {
                     status: 429,

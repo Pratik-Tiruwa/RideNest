@@ -7,7 +7,7 @@ import { Mail } from 'lucide-react'
 import { Lock } from 'lucide-react'
 import { User } from 'lucide-react'
 import axios from 'axios'
-import {signIn } from 'next-auth/react'
+import { signIn } from 'next-auth/react'
 import { useDispatch } from 'react-redux'
 import { setUserData } from '@/redux/userSlice'
 import { useRouter } from 'next/navigation'
@@ -29,6 +29,19 @@ const AuthModel = ({ isOpen, onClose }: propType) => {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState("")
   const [otp, setOtp] = useState(["", "", "", "", "", ""])
+  const [retryAfter, setRetryAfter] = useState(0);
+
+  const isCountingDown = retryAfter > 0;
+
+  useEffect(() => {
+    if (!isCountingDown) return;
+
+    const timer = setInterval(() => {
+      setRetryAfter((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+
+    return () => clearInterval(timer);
+  }, [isCountingDown]);
 
   useEffect(() => {
     if (isOpen && step === "otp") {
@@ -43,37 +56,57 @@ const AuthModel = ({ isOpen, onClose }: propType) => {
   }, [isOpen, step])
 
 
+  const handleApiError = (err: any) => {
+    if (err?.response?.status === 429) {
+      const bodyVal = Number(err.response?.data?.retryAfterSeconds);
+      const headerVal = Number(err.response?.headers?.["retry-after"]);
+      const seconds = Number.isFinite(bodyVal) && bodyVal > 0
+        ? bodyVal
+        : Number.isFinite(headerVal) && headerVal > 0
+          ? headerVal
+          : 60;
+
+      setRetryAfter(seconds);
+      setError("");
+      return;
+    }
+
+    setError(err?.response?.data?.message ?? "Something went wrong");
+  };
+
 
   const handleSignUp = async () => {
+    if (retryAfter > 0) return;
     setLoading(true)
+    setError("");
     try {
-      const { data } = await axios.post("/api/auth/register", {
+      await axios.post("/api/auth/register", {
         name, email, password
       })
-      setError("")
       setStep("otp")
-      setLoading(false)
       // onClose()
     } catch (error: any) {
-      setLoading(false)
-      setError(error.response.data.message ?? "Something went wrong")
+      handleApiError(error);
+    } finally {
+      setLoading(false);
     }
-  }
+  };
 
 
   const handleVerifyEmail = async () => {
+    if (retryAfter > 0) return;
     setLoading(true)
+    setError("");
     try {
-      const { data } = await axios.post("/api/auth/verify-email", {
+      await axios.post("/api/auth/verify-email", {
         email, otp: otp.join("")
       })
       setOtp(["", "", "", "", "", ""])
-      setError("")
       setStep("login")
-      setLoading(false)
     } catch (error: any) {
-      setLoading(false)
-      setError(error.response?.data?.message ?? "Something went wrong")
+      handleApiError(error);
+    } finally {
+      setLoading(false);
     }
   }
 
@@ -190,6 +223,10 @@ const AuthModel = ({ isOpen, onClose }: propType) => {
   };
 
 
+  const activeAuthError = retryAfter > 0
+    ? `Too many requests. Please try again in ${retryAfter} seconds.`
+    : error;
+
   return (
     <AnimatePresence>
       {isOpen && (
@@ -303,9 +340,15 @@ const AuthModel = ({ isOpen, onClose }: propType) => {
                           />
                         </div>
 
-                        {error && <p className='text-red-500'>*{error}</p>}
+                        {activeAuthError && <p className='text-red-500 text-sm'>*{activeAuthError}</p>}
 
-                        <button className='w-full h-11 rounded-xl bg-black text-white font-semibold hover:bg-gray-900 transition flex items-center justify-center' disabled={loading} onClick={handleSignUp}>{!loading ? "Send otp" : <CircleDashed size={18} color='white' className='animate-spin' />}</button>
+                        <button
+                          className='w-full h-11 rounded-xl bg-black text-white font-semibold hover:bg-gray-900 transition flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed'
+                          disabled={loading || retryAfter > 0}
+                          onClick={handleSignUp}
+                        >
+                          {!loading ? "Send otp" : <CircleDashed size={18} color='white' className='animate-spin' />}
+                        </button>
 
                       </div>
                       <p className='mt-6 text-center text-sm text-gray-500'>Already have an account ? <span onClick={() => { setError(""); setStep("login"); }} className='text-black font-medium hover:underline cursor-pointer'>Login</span></p>
@@ -342,9 +385,13 @@ const AuthModel = ({ isOpen, onClose }: propType) => {
                         ))}
                       </div>
 
-                      {error && <p className='text-red-500'>*{error}</p>}
+                      {activeAuthError && <p className='text-red-500 text-sm mt-3'>*{activeAuthError}</p>}
 
-                      <button className='mt-6 w-full h-11 rounded-xl bg-black text-white font-semibold hover:bg-gray-900 transition flex items-center justify-center' onClick={handleVerifyEmail}>
+                      <button
+                        className='mt-6 w-full h-11 rounded-xl bg-black text-white font-semibold hover:bg-gray-900 transition flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed'
+                        disabled={loading || retryAfter > 0}
+                        onClick={handleVerifyEmail}
+                      >
                         {!loading ? "Verify OTP and Create Account" : <CircleDashed size={18} color='white' className='animate-spin' />}
                       </button>
 
