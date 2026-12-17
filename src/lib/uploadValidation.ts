@@ -2,6 +2,7 @@ const IMAGE_MIME_TYPES = new Set([
   "image/jpeg",
   "image/png",
   "image/webp",
+  "image/avif",
 ]);
 
 const DOCUMENT_MIME_TYPES = new Set([
@@ -11,39 +12,46 @@ const DOCUMENT_MIME_TYPES = new Set([
 
 export const MAX_UPLOAD_SIZE_BYTES = 5 * 1024 * 1024; // 5MB
 
-function matchesMagicBytes(buffer: Buffer, mimeType: string): boolean {
-  if (mimeType === "image/jpeg") {
-    return (
-      buffer.length >= 3 &&
-      buffer[0] === 0xff &&
-      buffer[1] === 0xd8 &&
-      buffer[2] === 0xff
-    );
+function detectMimeFromMagicBytes(buffer: Buffer): string | null {
+  if (
+    buffer.length >= 3 &&
+    buffer[0] === 0xff &&
+    buffer[1] === 0xd8 &&
+    buffer[2] === 0xff
+  ) {
+    return "image/jpeg";
   }
-  if (mimeType === "image/png") {
-    return (
-      buffer.length >= 4 &&
-      buffer[0] === 0x89 &&
-      buffer[1] === 0x50 &&
-      buffer[2] === 0x4e &&
-      buffer[3] === 0x47
-    );
+  if (
+    buffer.length >= 4 &&
+    buffer[0] === 0x89 &&
+    buffer[1] === 0x50 &&
+    buffer[2] === 0x4e &&
+    buffer[3] === 0x47
+  ) {
+    return "image/png";
   }
-  if (mimeType === "image/webp") {
-    return (
-      buffer.length >= 12 &&
-      buffer.subarray(0, 4).toString("ascii") === "RIFF" &&
-      buffer.subarray(8, 12).toString("ascii") === "WEBP"
-    );
+  if (
+    buffer.length >= 12 &&
+    buffer.subarray(0, 4).toString("ascii") === "RIFF" &&
+    buffer.subarray(8, 12).toString("ascii") === "WEBP"
+  ) {
+    return "image/webp";
   }
-  if (mimeType === "application/pdf") {
-    return buffer.length >= 5 && buffer.subarray(0, 5).toString("ascii") === "%PDF-";
+  if (
+    buffer.length >= 12 &&
+    buffer.subarray(4, 8).toString("ascii") === "ftyp" &&
+    ["avif", "avis"].includes(buffer.subarray(8, 12).toString("ascii"))
+  ) {
+    return "image/avif";
   }
-  return false;
+  if (buffer.length >= 5 && buffer.subarray(0, 5).toString("ascii") === "%PDF-") {
+    return "application/pdf";
+  }
+  return null;
 }
 
 /**
- * Validates an uploaded file's MIME type, 5MB size limit, and binary magic bytes.
+ * Validates an uploaded file's MIME type, 5MB size limit, and actual binary magic bytes.
  */
 export async function validateUploadFile(
   file: unknown,
@@ -57,10 +65,10 @@ export async function validateUploadFile(
   const blob = file as Blob;
   const allowed = allowPdf ? DOCUMENT_MIME_TYPES : IMAGE_MIME_TYPES;
 
-  if (!allowed.has(blob.type)) {
+  if (blob.type && !allowed.has(blob.type)) {
     return {
       error:
-        "Invalid file type. Only JPG, PNG, WEBP" +
+        "Invalid file type. Only JPG, PNG, WEBP, AVIF" +
         (allowPdf ? ", PDF" : "") +
         " allowed.",
     };
@@ -79,8 +87,14 @@ export async function validateUploadFile(
     return { error: "File size exceeds 5MB limit." };
   }
 
-  if (!matchesMagicBytes(buffer, blob.type)) {
-    return { error: "File content does not match declared file type." };
+  const detectedMime = detectMimeFromMagicBytes(buffer);
+  if (!detectedMime || !allowed.has(detectedMime)) {
+    return {
+      error:
+        "Invalid or unsupported file content. Only JPG, PNG, WEBP, AVIF" +
+        (allowPdf ? ", PDF" : "") +
+        " allowed.",
+    };
   }
 
   return { buffer };

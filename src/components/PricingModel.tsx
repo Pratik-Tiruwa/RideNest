@@ -12,7 +12,7 @@ type PropsType = {
   onSuccess?: () => void;
 };
 
-const ALLOWED_IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
+const ALLOWED_IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/avif"]);
 const MAX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024;
 
 function PricingModel({ open, onClose, data, onSuccess}: PropsType) {
@@ -61,7 +61,7 @@ function PricingModel({ open, onClose, data, onSuccess}: PropsType) {
   const handleImageChange = (file?: File) => {
     if (!file) return;
     if (!ALLOWED_IMAGE_TYPES.has(file.type)) {
-      setError("Invalid file type. Please upload a JPG, PNG, or WEBP image.");
+      setError("Invalid file type. Please upload a JPG, PNG, WEBP, or AVIF image.");
       return;
     }
     if (file.size > MAX_IMAGE_SIZE_BYTES) {
@@ -142,7 +142,7 @@ function PricingModel({ open, onClose, data, onSuccess}: PropsType) {
                 {!preview ? (
                   <>
                     <ImagePlus />
-                    <span className="text-xs">JPG, PNG, or WEBP (max 5MB)</span>
+                    <span className="text-xs">JPG, PNG, WEBP, or AVIF (max 5MB)</span>
                   </>
                 ) : (
                   <img
@@ -154,7 +154,7 @@ function PricingModel({ open, onClose, data, onSuccess}: PropsType) {
 
                 <input
                   type="file"
-                  accept="image/jpeg,image/png,image/webp"
+                  accept="image/jpeg,image/png,image/webp,image/avif"
                   id="imageLabel"
                   hidden
                   onChange={(e) => {
