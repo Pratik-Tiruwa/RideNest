@@ -13,6 +13,7 @@ The application covers the main ride lifecycle: vehicle discovery, fare calculat
 - [Product overview](#product-overview)
 - [Core workflows](#core-workflows)
 - [Architecture](#architecture)
+- [Screenshots](#screenshots)
 - [Technology stack](#technology-stack)
 - [Repository structure](#repository-structure)
 - [Getting started](#getting-started)
@@ -153,6 +154,44 @@ flowchart TD
 ```
 
 The Next.js backend owns the main application workflows and data operations. The socket service is responsible for real-time communication; it does not replace the booking APIs or act as the source of truth for booking state.
+
+---
+
+## Screenshots
+
+![RideNest landing hero](docs/screenshots/01-hero.png)
+*Multi-category vehicle booking landing page built with Next.js App Router and Tailwind CSS.*
+
+### Customer Discovery & Checkout
+
+| Geospatial Search & Route Fare | Checkout & Payment Lifecycle |
+| :---: | :---: |
+| ![Geospatial vehicle search and route map](docs/screenshots/02-geospatial-search.png) | ![Booking checkout and payment selection](docs/screenshots/03-checkout-payment.png) |
+| *MongoDB `2dsphere` 10 km nearby vehicle query, Leaflet + OSRM route, and dynamic fare estimation.* | *State-driven booking confirmation supporting Cash and online payment (UPI, Card, Netbanking via Razorpay).* |
+
+### Real-Time Ride Lifecycle & AI Chat
+
+| Customer Live Tracking | Partner Active Ride & OTP |
+| :---: | :---: |
+| ![Customer live ride map and ETA](docs/screenshots/04-customer-live-ride.png) | ![Partner active ride and OTP verification](docs/screenshots/05-partner-active-ride.png) |
+| *Socket.IO live driver marker updates, route progress, dynamic ETA, and drop OTP.* | *Pickup and drop OTP verification workflow synced in real time.* |
+
+> **In-Ride Chat with Gemini AI Suggestions**
+>
+> ![In-ride Socket.IO chat with Gemini AI suggestions](docs/screenshots/09-ride-chat.png)
+> *Persisted booking chat over Socket.IO with context-aware Gemini quick-reply suggestions.*
+
+### Partner Onboarding, Admin Operations & Video KYC
+
+| Partner Onboarding & Earnings | Admin Control Center |
+| :---: | :---: |
+| ![Partner 8-step onboarding and earnings chart](docs/screenshots/07-Partner-Dashboard.png) | ![Admin KPI metrics, review queues, and earnings](docs/screenshots/06-Admin-Dashboard.png) |
+| *8-step onboarding state machine with 7-day Recharts earnings analytics.* | *Partner KPI metrics, verification queues, and 7-day platform commission summary.* |
+
+| Admin Document Verification | 1:1 ZegoCloud Video KYC |
+| :---: | :---: |
+| ![Admin Cloudinary document review](docs/screenshots/08-Admin-Review-Docs.png) | ![ZegoCloud live video KYC verification room](docs/screenshots/10-1-1-video-call.PNG) |
+| *Cloudinary-hosted Aadhaar, Registration Certificate, and Driving License inspection with Approve/Reject actions.* | *Live WebRTC video KYC verification room with Admin approval controls.* |
 
 ---
 
