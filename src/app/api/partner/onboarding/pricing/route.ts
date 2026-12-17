@@ -74,19 +74,29 @@ export async function POST(req: NextRequest) {
       updated = true
     }
 
-    if (baseFare !== null) {
-      vehicle.baseFare = Number(baseFare)
-      updated = true
-    }
+    const fareFields: Array<{
+      key: "baseFare" | "waitingCharge" | "pricePerKM";
+      value: FormDataEntryValue | null;
+      label: string;
+    }> = [
+      { key: "baseFare", value: baseFare, label: "Base Fare" },
+      { key: "waitingCharge", value: waitingCharge, label: "Waiting Charge" },
+      { key: "pricePerKM", value: pricePerKM, label: "Price Per KM" },
+    ];
 
-    if (waitingCharge !== null) {
-      vehicle.waitingCharge = Number(waitingCharge)
-      updated = true
-    }
-
-    if (pricePerKM !== null) {
-      vehicle.pricePerKM = Number(pricePerKM)
-      updated = true
+    for (const field of fareFields) {
+      if (field.value === null) continue;
+      const trimmed = String(field.value).trim();
+      if (!trimmed) continue;
+      const parsed = Number(trimmed);
+      if (!Number.isFinite(parsed) || parsed < 0) {
+        return Response.json(
+          { message: `Invalid ${field.label}. Please enter a valid non-negative number.` },
+          { status: 400 }
+        );
+      }
+      vehicle[field.key] = parsed;
+      updated = true;
     }
 
     if (updated == false) {
