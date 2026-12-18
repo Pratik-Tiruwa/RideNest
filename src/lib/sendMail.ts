@@ -1,6 +1,6 @@
 import nodemailer from "nodemailer"
 
-const useBrevo = Boolean(process.env.BREVO_SMPT_USER && process.env.BREVO_SMTP_PASS)
+const useBrevo = Boolean(process.env.BREVO_SMTP_USER && process.env.BREVO_SMTP_PASS)
 
 const transporter = useBrevo ? nodemailer.createTransport({
     host: "smtp-relay.brevo.com",
