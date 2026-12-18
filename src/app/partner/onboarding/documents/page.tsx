@@ -33,6 +33,66 @@ const areFilesEqual = async (file1: File, file2: File): Promise<boolean> => {
   return false;
 };
 
+const MAX_TOTAL_UPLOAD_BYTES = 4 * 1024 * 1024;
+const compressImageIFNeeded = (file: File): Promise<File> => {
+  if (!file.type.startsWith("image/") || file.size <= 1024 * 1024) {
+    return Promise.resolve(file);
+  }
+
+  return new Promise((resolve) => {
+    const img = new Image();
+    const objectUrl = URL.createObjectURL(file);
+
+    img.onload = () => {
+      URL.revokeObjectURL(objectUrl);
+
+      const maxDim = 1600;
+      let { width, height } = img;
+
+      if (width > maxDim || height > maxDim) {
+        const scale = Math.min(maxDim / width, maxDim / height);
+        width = Math.round(width * scale);
+        height = Math.round(height * scale);
+      }
+
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+
+      const ctx = canvas.getContext("2d");
+
+      if (!ctx) {
+        resolve(file);
+        return;
+      }
+
+      ctx.drawImage(img, 0, 0, width, height);
+      canvas.toBlob((blob) => {
+        if (!blob || blob.size >= file.size) {
+          resolve(file);
+          return;
+        }
+
+        const baseName = file.name.replace(/\.[^.]+$/, "");
+        resolve(new File([blob], `${baseName}.jpg`, {
+          type:
+            "image/jpeg"
+        }));
+      },
+        "image/jpeg",
+        0.8
+      );
+    }; 
+
+    img.onerror = () => { 
+      URL.revokeObjectURL(objectUrl);
+      resolve(file);
+    };
+    
+    img.src = objectUrl;
+  });
+};
+
 function page() {
   const router = useRouter()
   const [docs, setDocs] = useState<Record<docsType, File | null>>({
@@ -64,9 +124,21 @@ function page() {
         return
       }
 
-      formdata.append('aadhar', docs.aadhar)
-      formdata.append('license', docs.license)
-      formdata.append('rc', docs.rc)
+      const [aadharFile, licenseFile, rcFile] = await Promise.all([
+        compressImageIFNeeded(docs.aadhar),
+        compressImageIFNeeded(docs.license),
+        compressImageIFNeeded(docs.rc),
+      ]);
+
+      if (aadharFile.size + licenseFile.size + rcFile.size > MAX_TOTAL_UPLOAD_BYTES) {
+        setError("Total size of all 3 documents must be under 4 MB. Please upload smaller files.")
+        setLoading(false)
+        return
+      }
+
+      formdata.append('aadhar', aadharFile)
+      formdata.append('license', licenseFile)
+      formdata.append('rc', rcFile)
 
       const { data } = await axios.post("/api/partner/onboarding/documents", formdata)
       setLoading(false)
