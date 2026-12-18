@@ -1,5 +1,5 @@
 'use client'
-import React, { useEffect, useState } from 'react'
+import React, { Suspense, useEffect, useState } from 'react'
 import { AnimatePresence, motion } from "motion/react"
 import { ArrowRight, Banknote, Bike, Car, CheckCircle, Clock, CreditCard, IndianRupee, Loader2, MapPin, Navigation, ShieldCheck, Truck, Wallet, XCircle } from 'lucide-react'
 import { MdElectricRickshaw } from "react-icons/md"
@@ -20,7 +20,7 @@ type Status = "idle" | "requested" | "awaiting_payment"
     | "rejected" | "expired" | "payment" | "confirmed";
 
 
-function page() {
+function CheckoutContent() {
 
     const router = useRouter()
     const params = useSearchParams()
@@ -574,4 +574,15 @@ function page() {
     )
 }
 
-export default page
+export default function Page() {
+    return (
+        <Suspense fallback={
+            <div className='min-h-screen flex items-center justify-center text-sm font-semibold
+                text-zinc-500'>
+                Loading Checkout...
+            </div>
+        }>
+            <CheckoutContent />
+        </Suspense>
+    )
+}

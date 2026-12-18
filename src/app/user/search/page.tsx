@@ -1,5 +1,5 @@
 'use client'
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { Suspense, useEffect, useMemo, useState } from 'react'
 import { AnimatePresence, delay, motion } from "motion/react"
 import { ArrowLeft, Bike, Car, MapPin, Navigation, RefreshCcw, Search, Truck, Zap } from 'lucide-react'
 import { useRouter, useSearchParams } from 'next/navigation'
@@ -48,7 +48,7 @@ interface IVehicle {
 
 
 
-function page() {
+function SearchContent() {
 
   const router = useRouter()
   const params = useSearchParams()
@@ -275,7 +275,7 @@ function page() {
                         drop,
                         vehicle: v.type,
                         driverId: v.owner,
-                        vehicleId:String(v._id),
+                        vehicleId: String(v._id),
                         fare: String(Math.round((v.baseFare ?? 0) + (v.pricePerKM ?? 0) * km)),
                         pickUpLat: String(pickUpLat ?? ""),
                         pickUpLon: String(pickUpLon ?? ""),
@@ -301,4 +301,13 @@ function page() {
   )
 }
 
-export default page 
+export default function page() {
+  return (
+    <Suspense fallback={
+      <div className='min-h-screen flex items-center justify-center text-sm font-semibold text-zinc-500'> Loading search...
+      </div>
+    }>
+      <SearchContent />
+    </Suspense>
+  )
+} 
